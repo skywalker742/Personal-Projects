@@ -1,0 +1,1636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Mission: Loan-Free Home</title>
+<meta name="description" content="A friendly, private student-loan payoff planner with Grace and Rocky. Educational estimates only.">
+<style>
+/* =========================================================
+   LOOK & FEEL  (colors, sizes, animations)
+   ========================================================= */
+:root{
+  --bg:#070d18; --panel:#101d31; --panel2:#15263f; --inset:#081322;
+  --line:#21405f; --line2:#2f5679;
+  --text:#eaf3ff; --muted:#a3b7cf; --faint:#6f86a3;
+  --cyan:#5ee7ff; --lcd:#7dffa8; --amber:#ffc65c; --red:#ff6b7a; --pink:#ff86d8;
+  --principal:#1b96c4; --interest:#cc7414; --time:#2fb57a;
+  --radius:18px;
+  font-size:18px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; color:var(--text); line-height:1.5; overflow-x:hidden;
+  font-family: ui-rounded,"SF Pro Rounded","Nunito","Segoe UI Rounded","Segoe UI",system-ui,-apple-system,sans-serif;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #17305299, transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, #2a1a4a88, transparent 60%),
+    repeating-linear-gradient(0deg, #0c1626 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, #0c1626 0 1px, transparent 1px 48px),
+    var(--bg);
+  min-height:100vh;
+}
+a{color:var(--cyan)}
+button{font:inherit}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- top bar ---------- */
+.topbar{max-width:1180px;margin:0 auto;padding:14px 16px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font-weight:900;font-size:1.15rem;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.logo .dot{width:12px;height:12px;border-radius:50%;background:var(--lcd);box-shadow:0 0 10px var(--lcd);animation:blink 2.4s infinite}
+.hud-summary{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--inset);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.chip b{color:var(--lcd);font-weight:800}
+.saved{font-size:.72rem;color:var(--faint);transition:color .3s}
+.saved.flash{color:var(--lcd)}
+
+/* ---------- layout ---------- */
+.layout{max-width:1180px;margin:0 auto;padding:0 16px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:940px){
+  .layout{grid-template-columns:400px minmax(0,1fr);align-items:start}
+  .stage-col{position:sticky;top:12px}
+}
+
+/* ---------- the ship stage (characters live here) ---------- */
+.stage{position:relative;height:215px;border-radius:var(--radius);overflow:hidden;border:2px solid var(--line2);
+  box-shadow:0 10px 40px #0008, inset 0 0 0 4px #0b1626;background:#0b1524}
+@media (min-width:560px){.stage{height:270px}}
+@media (min-width:940px){.stage{height:330px}}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.char{position:absolute;bottom:3%;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 8px 10px #0009)}
+#grace{left:7%;height:86%;transform-origin:50% 100%;animation:slideInL .9s cubic-bezier(.2,1.3,.4,1) both, float 5s ease-in-out 1s infinite}
+.rocky-wrap{position:absolute;right:5%;bottom:3%;height:50%;aspect-ratio:400/381;animation:slideInR 1s cubic-bezier(.2,1.3,.4,1) .15s both}
+#rocky{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 100%;animation:bob 2.6s ease-in-out infinite;
+  filter:drop-shadow(0 0 1.5px #fff9) drop-shadow(0 0 10px #ffe6a855) drop-shadow(0 8px 10px #0009)}
+.rocky-wrap::before{content:"";position:absolute;left:-10%;right:-10%;bottom:-6%;height:70%;border-radius:50%;background:radial-gradient(closest-side,#ffe6a83a,transparent)}
+#rocky.hop{animation:hop .95s cubic-bezier(.3,.7,.4,1) 1}
+#rocky.shake{animation:shake .7s linear 1}
+#grace.talk{animation:talk 1.4s ease-in-out 1, float 5s ease-in-out 1.4s infinite}
+.img-missing{position:absolute;font-size:.7rem;color:var(--muted);background:#0009;padding:4px 8px;border-radius:8px}
+
+.rbubble{position:absolute;right:-4%;bottom:104%;background:#fff;color:#1a1530;font-weight:900;font-size:.88rem;line-height:1.25;
+  padding:8px 12px;border-radius:16px;width:max-content;max-width:190px;box-shadow:0 6px 18px #0007;
+  opacity:0;transform:translateY(8px) scale(.8);transform-origin:80% 100%;transition:opacity .2s, transform .25s cubic-bezier(.2,1.5,.4,1);pointer-events:none}
+.rbubble::after{content:"";position:absolute;right:30%;top:100%;border:9px solid transparent;border-top-color:#fff}
+.rbubble.show{opacity:1;transform:none}
+.rbubble.bad{background:#ffe1e5;color:#5a0d1b}
+.rbubble.bad::after{border-top-color:#ffe1e5}
+
+/* comms panel = the speech panel under the ship */
+.comms{margin-top:10px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid var(--line2);border-radius:var(--radius);padding:14px 16px 12px;position:relative}
+.comms::before{content:"";position:absolute;top:-12px;left:var(--tail,22%);border:10px solid transparent;border-top:0;border-bottom:12px solid var(--line2);transition:left .3s}
+.who{font-weight:900;letter-spacing:.12em;font-size:.72rem;color:var(--cyan);display:flex;align-items:center;gap:6px}
+.who.rocky{color:var(--amber)}
+.who::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.line{font-size:1.04rem;min-height:3.1em;margin:4px 0 0}
+.line.pop{animation:fadeUp .35s ease both}
+.comms-ctrl{display:flex;align-items:center;gap:8px;margin-top:10px}
+.comms-ctrl[hidden]{display:none}
+.dots{display:flex;gap:5px;margin-right:auto;flex-wrap:wrap}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--line2)}
+.dots i.on{background:var(--cyan)}
+
+/* ---------- buttons ---------- */
+.btn{border:0;border-radius:14px;padding:11px 18px;min-height:46px;font-weight:800;font-size:.95rem;cursor:pointer;
+  background:var(--cyan);color:#04121f;box-shadow:0 4px 0 #1d8aa3;transition:transform .08s, filter .2s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1d8aa3}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--text);border:2px solid var(--line2);box-shadow:none}
+.btn.warn{background:var(--red);color:#2a0710;box-shadow:0 4px 0 #a33b48}
+.btn.amber{background:var(--amber);color:#2a1a00;box-shadow:0 4px 0 #b5862c}
+.btn.small{min-height:38px;padding:7px 12px;font-size:.85rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+/* ---------- tabs ---------- */
+.tabs{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:10px 2px;margin:0 -2px;scrollbar-width:none;
+  background:linear-gradient(var(--bg) 75%,transparent)}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;border:2px solid var(--line2);background:var(--panel);color:var(--text);border-radius:999px;padding:8px 14px;min-height:44px;
+  font-weight:800;font-size:.86rem;cursor:pointer;display:flex;align-items:center;gap:6px}
+.tab .n{font-size:.7rem;background:var(--line2);border-radius:999px;width:20px;height:20px;display:grid;place-items:center}
+.tab[aria-selected="true"]{background:var(--cyan);border-color:var(--cyan);color:#04121f}
+.tab[aria-selected="true"] .n{background:#04121f;color:var(--cyan)}
+
+/* ---------- panels & cards ---------- */
+.panel{display:none;animation:fadeUp .35s ease both}
+.panel.active{display:block}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:0 8px 30px #0005}
+.hud{font-size:.72rem;letter-spacing:.14em;font-weight:900;color:var(--cyan);text-transform:uppercase;display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.hud::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--lcd);box-shadow:0 0 8px var(--lcd)}
+h2{font-size:1.35rem;margin:0 0 6px;line-height:1.2}
+h3{font-size:1.05rem;margin:0 0 6px}
+p{margin:.3em 0 .7em}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.est{font-size:.7rem;font-weight:800;letter-spacing:.08em;color:var(--amber);border:1px solid #ffc65c66;border-radius:6px;padding:1px 6px;vertical-align:middle;white-space:nowrap}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+
+/* ---------- slider + number box ---------- */
+.field{margin:12px 0 4px}
+.field-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.field label{font-weight:800}
+.hint{font-size:.8rem;color:var(--muted)}
+.field-row{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:12px;align-items:center}
+.numbox{display:flex;align-items:center;background:var(--inset);border:2px solid var(--line2);border-radius:12px;padding:0 8px;height:46px}
+.numbox:focus-within{border-color:var(--cyan)}
+.numbox .unit{color:var(--faint);font-weight:800}
+.numbox input{width:100%;min-width:0;background:transparent;border:0;color:var(--lcd);font-size:1rem;font-weight:700;padding:0 4px;text-align:right;
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;outline:none;-moz-appearance:textfield}
+.numbox input::-webkit-outer-spin-button,.numbox input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:pointer;--fill:50%;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:99px;background:linear-gradient(90deg,var(--cyan) var(--fill),#1d3350 var(--fill))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-10px;border-radius:50%;background:#fff;border:5px solid var(--cyan);box-shadow:0 2px 10px #0009}
+input[type=range]::-moz-range-track{height:12px;border-radius:99px;background:#1d3350}
+input[type=range]::-moz-range-progress{height:12px;border-radius:99px;background:var(--cyan)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:5px solid var(--cyan);box-shadow:0 2px 10px #0009}
+input[type=range]:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:10px}
+@media (max-width:380px){.field-row{grid-template-columns:minmax(0,1fr) 112px}}
+
+/* ---------- loans ---------- */
+.banner{background:#2a1f05;border:1px solid #ffc65c66;color:#ffe2a6;border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:.92rem}
+.loan-card{border-left:6px solid var(--principal)}
+.loan-head{display:flex;gap:8px;align-items:center}
+.loan-num{font-weight:900;color:var(--faint);font-size:.85rem}
+.loan-name{flex:1;min-width:0;background:var(--inset);border:2px solid var(--line2);border-radius:12px;color:var(--text);font:inherit;font-weight:800;font-size:1.05rem;padding:8px 10px}
+.loan-name:focus{border-color:var(--cyan);outline:none}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:2px solid var(--line2);background:transparent;color:var(--muted);font-size:1.1rem;cursor:pointer;flex:0 0 auto}
+.icon-btn:hover{color:var(--red);border-color:var(--red)}
+.type-row{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--inset);border:2px solid var(--line2);border-radius:12px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;color:var(--muted);font-weight:800;font-size:.82rem;padding:6px 10px;border-radius:9px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--line2);color:var(--text)}
+.loan-out{margin-top:8px;font-size:.88rem;color:var(--muted)}
+.warnbox{background:#3a0f18;border:1px solid #ff6b7a88;color:#ffd2d8;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:.9rem}
+.warnbox b{color:#fff}
+.okbox{background:#0c2a1c;border:1px solid #7dffa855;color:#c9ffd9;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:.9rem}
+
+/* ---------- timeline ---------- */
+.axis{position:relative;height:22px;margin:4px 0 2px;font-size:.7rem;color:var(--faint)}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.axis span:first-child{transform:none}
+.tl-row{padding:12px 0;border-top:1px solid var(--line)}
+.tl-row.total{border-top:2px solid var(--line2);background:#0b1a2e;margin:6px -16px -16px;padding:14px 16px 16px;border-radius:0 0 var(--radius) var(--radius)}
+.tl-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tl-name{font-weight:900}
+.tag{font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line2);color:var(--muted);border-radius:6px;padding:1px 6px}
+.tl-date{margin-left:auto;font-weight:800;color:var(--lcd)}
+.track{position:relative;height:16px;background:#0a1626;border-radius:4px;margin:8px 0;overflow:hidden}
+.track .bar{position:absolute;left:0;top:0;bottom:0;background:var(--time);border-radius:0 4px 4px 0;transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.track .bar.never{background:repeating-linear-gradient(45deg,#ff6b7a 0 8px,#7a2230 8px 16px)}
+.tl-row.total .bar{background:linear-gradient(90deg,var(--time),var(--cyan))}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:.86rem}
+@media (min-width:640px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stat .k{display:block;color:var(--faint);font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.stat .v{font-weight:800}
+.cost{display:flex;height:10px;gap:2px;margin-top:8px;border-radius:4px;overflow:hidden}
+.cost i{display:block;height:100%}
+.cost .p{background:var(--principal)} .cost .i{background:var(--interest)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+
+/* ---------- booster lanes ---------- */
+.lanes{display:grid;gap:12px;margin:12px 0}
+.lane-label{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:.9rem;flex-wrap:wrap}
+.lane-label .st{color:var(--lcd);font-weight:800}
+.lane-track{position:relative;height:56px;border-radius:14px;background:
+  radial-gradient(circle at 20% 40%,#fff6 0 1px,transparent 1.5px) 0 0/37px 23px,
+  radial-gradient(circle at 70% 70%,#fff4 0 1px,transparent 1.5px) 0 0/53px 29px,
+  linear-gradient(90deg,#060b18,#0d1a33);border:1px solid var(--line);overflow:hidden}
+.lane-track .trail{position:absolute;left:0;top:50%;height:3px;margin-top:-1.5px;background:linear-gradient(90deg,transparent,var(--cyan));width:0;opacity:.6}
+.lane-ship{position:absolute;left:0;top:50%;width:64px;height:32px;margin-top:-16px;will-change:transform}
+.lane-home{position:absolute;right:8px;top:50%;width:40px;height:40px;margin-top:-20px}
+.lane.base .rocket .flame-booster{display:none}
+.lane.arrived .st::before{content:"✓ HOME";color:#04121f;background:var(--lcd);border-radius:6px;padding:0 6px;margin-right:4px;font-size:.75rem}
+.lane.arrived .lane-home{filter:drop-shadow(0 0 8px var(--lcd))}
+.lane-pop{min-height:1.5em;font-size:.85rem;font-weight:800;color:var(--lcd)}
+.lane-pop.pop{animation:fadeUp .3s ease both}
+.lane.drift .lane-ship{animation:drift 1.2s ease-in-out infinite alternate}
+.clock{font-weight:800;color:var(--lcd)}
+
+.rocket{width:100%;height:100%;overflow:visible}
+.rocket .flame{transform-origin:10px 16px;animation:flicker .12s infinite alternate}
+.rocket .flame-booster{transform-origin:8px 16px;animation:flicker .09s infinite alternate}
+
+.big-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+@media (max-width:480px){.big-stats{gap:6px}.bigstat{padding:10px 4px}.bigstat .v{font-size:1.05rem}.bigstat .k{font-size:.62rem;letter-spacing:.04em}.bigstat .s{font-size:.68rem}}
+.bigstat{background:var(--inset);border:1px solid var(--line2);border-radius:14px;padding:12px;text-align:center}
+.bigstat .k{font-size:.72rem;color:var(--muted);font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.bigstat .v{font-size:1.6rem;font-weight:900;color:var(--lcd);line-height:1.2;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.bigstat .s{font-size:.78rem;color:var(--faint)}
+.compare{width:100%;border-collapse:collapse;font-size:.9rem}
+.compare th,.compare td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line)}
+.compare th:first-child,.compare td:first-child{text-align:left;color:var(--muted);font-weight:700}
+.compare thead th{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.choice{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:8px}
+.choice label{display:flex;gap:10px;align-items:flex-start;background:var(--inset);border:2px solid var(--line2);border-radius:14px;padding:12px;cursor:pointer}
+.choice label:has(input:checked){border-color:var(--cyan);background:#0b2236}
+.choice input{width:22px;height:22px;accent-color:var(--cyan);margin-top:2px;flex:0 0 auto}
+.order-list{margin:8px 0 0;padding-left:1.4em}
+.order-list li{margin:4px 0}
+
+/* ---------- goal ---------- */
+.goal-inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.goal-inputs label{font-size:.85rem;font-weight:800;color:var(--muted)}
+.result-hero{font-size:2.1rem;font-weight:900;color:var(--lcd);font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;line-height:1.1}
+.phases{display:grid;gap:10px;margin-top:10px}
+.phase{background:var(--inset);border:1px solid var(--line2);border-radius:14px;padding:10px 12px}
+.phase .when{font-weight:900;font-size:.9rem}
+.phase .when span{color:var(--faint);font-weight:700}
+.phase ul{list-style:none;margin:6px 0 0;padding:0}
+.phase li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:.9rem}
+.phase li:last-child{border-bottom:0;font-weight:900}
+.table-wrap{overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;margin-top:8px}
+.month-table{border-collapse:collapse;font-size:.82rem;min-width:100%}
+.month-table th,.month-table td{padding:6px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+.month-table th{position:sticky;top:0;background:var(--panel2)}
+.month-table th:first-child,.month-table td:first-child{text-align:left}
+details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+
+/* ---------- checklist ---------- */
+.progress{height:16px;background:var(--inset);border-radius:99px;overflow:hidden;border:1px solid var(--line2)}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--time),var(--lcd));width:0;transition:width .5s cubic-bezier(.2,1.4,.4,1)}
+.checks{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.check{background:var(--inset);border:2px solid var(--line2);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:flex-start;transition:border-color .3s, background .3s}
+.check.done{border-color:#7dffa877;background:#0c2419}
+.check input{width:28px;height:28px;accent-color:var(--lcd);flex:0 0 auto;margin:0;cursor:pointer}
+.check label{font-weight:800;cursor:pointer}
+.check.done label{text-decoration:line-through;text-decoration-color:#7dffa8aa}
+.check .tip{font-size:.86rem;color:var(--muted);margin:4px 0 0}
+.mission-done{display:none;text-align:center;font-weight:900;font-size:1.2rem;color:var(--lcd);margin-top:12px}
+.mission-done.show{display:block;animation:fadeUp .5s ease both}
+
+/* ---------- lessons ---------- */
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
+.lvl{background:var(--panel);border:2px solid var(--line2);border-radius:14px;padding:10px;text-align:left;color:var(--text);cursor:pointer;min-height:64px}
+.lvl .t{display:block;font-weight:900;font-size:.9rem}
+.lvl .s{display:block;font-size:.75rem;color:var(--muted)}
+.lvl.current{border-color:var(--cyan);box-shadow:0 0 0 3px #5ee7ff33}
+.lvl.done .t::after{content:" ✓";color:var(--lcd)}
+.mvis{position:relative;height:120px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+  background:radial-gradient(circle at 12% 30%,#fff7 0 1px,transparent 1.5px) 0 0/41px 27px,radial-gradient(circle at 60% 80%,#fff5 0 1px,transparent 1.5px) 0 0/59px 31px,linear-gradient(90deg,#050a16,#0e1c36)}
+.mvis .vship{position:absolute;top:50%;left:6%;width:84px;height:42px;margin-top:-21px;transition:left 1.2s cubic-bezier(.3,.8,.3,1)}
+.mvis .vhome{position:absolute;right:5%;top:50%;width:56px;height:56px;margin-top:-28px}
+.mvis .vhome::after{content:"HOME";position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:.6rem;font-weight:900;letter-spacing:.1em;color:var(--lcd)}
+.mvis .dist{position:absolute;left:12px;bottom:8px;font-size:.8rem;font-weight:800;color:var(--muted)}
+.mvis .dist b{color:var(--lcd)}
+.mvis .leak{position:absolute;top:50%;left:0;width:100%;height:0;opacity:0;transition:opacity .4s}
+.mvis .leak i{position:absolute;width:8px;height:11px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:var(--red);top:-6px;animation:leak 1.4s linear infinite}
+.mvis .leaklbl{position:absolute;top:10px;font-size:.75rem;font-weight:900;color:var(--red);opacity:0;transition:opacity .4s}
+.mvis .rocket .flame,.mvis .rocket .flame-booster{opacity:0;transition:opacity .3s}
+.mvis[data-vis="closer"] .vship,.mvis[data-vis="leak-small"] .vship{left:52%}
+.mvis[data-vis="leak"] .leak,.mvis[data-vis="leak-small"] .leak,.mvis[data-vis="thrust"] .leak,.mvis[data-vis="try"] .leak{opacity:1}
+.mvis[data-vis="leak"] .leaklbl,.mvis[data-vis="leak-small"] .leaklbl,.mvis[data-vis="thrust"] .leaklbl,.mvis[data-vis="try"] .leaklbl{opacity:1}
+.mvis[data-vis="leak-small"] .leak i{transform:scale(.55)}
+.mvis[data-vis="thrust"] .rocket .flame,.mvis[data-vis="try"].fwd .rocket .flame,.mvis[data-vis="booster"] .rocket .flame,.mvis[data-vis="order"] .rocket .flame{opacity:1}
+.mvis[data-vis="booster"] .rocket .flame-booster,.mvis[data-vis="order"] .rocket .flame-booster{opacity:1}
+.mvis[data-vis="thrust"] .vship{left:22%}
+.mvis[data-vis="booster"] .vship,.mvis[data-vis="order"] .vship{left:60%}
+.mvis.drifting .vship{animation:drift 1.2s ease-in-out infinite alternate}
+.mvis.fwd .vship{left:40%}
+.term{margin-top:10px;background:var(--inset);border:1px solid var(--line2);border-left:5px solid var(--amber);border-radius:12px;padding:10px 12px}
+.term b{color:var(--amber)}
+.try-out{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px;text-align:center}
+.try-out div{background:var(--inset);border-radius:12px;padding:8px;border:1px solid var(--line)}
+.try-out .k{font-size:.7rem;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.try-out .v{font-weight:900;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fp{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.fp div{background:var(--inset);border:1px solid var(--line2);border-radius:14px;padding:12px}
+.ord{display:grid;gap:6px;margin-top:10px}
+.ord div{display:flex;justify-content:space-between;background:var(--inset);border:1px solid var(--line2);border-radius:10px;padding:6px 10px;font-size:.9rem}
+.ord div.target{border-color:var(--cyan);color:var(--cyan);font-weight:900}
+
+/* ---------- footer ---------- */
+.foot{font-size:.85rem;color:var(--muted)}
+.foot .btn{margin-top:6px}
+.tests{list-style:none;padding:0;margin:8px 0;font-size:.82rem}
+.tests li{padding:4px 0;border-bottom:1px solid var(--line)}
+.tests .pass{color:var(--lcd)} .tests .fail{color:var(--red)}
+
+/* ---------- mini Rocky (shows reactions when the ship is scrolled away) ---------- */
+.mini{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:flex-end;gap:6px;pointer-events:none;
+  opacity:0;transform:translateY(30px);transition:opacity .25s, transform .3s cubic-bezier(.2,1.4,.4,1)}
+.mini.show{opacity:1;transform:none}
+.mini img{width:74px;height:auto;filter:drop-shadow(0 6px 8px #000a)}
+.mini img.hop{animation:hop .95s cubic-bezier(.3,.7,.4,1) 1}
+.mini img.shake{animation:shake .7s linear 1}
+.mini .mb{background:#fff;color:#1a1530;font-weight:900;font-size:.85rem;padding:8px 12px;border-radius:14px 14px 4px 14px;max-width:180px;box-shadow:0 6px 18px #0008;margin-bottom:40px}
+.mini.bad .mb{background:#ffe1e5;color:#5a0d1b}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+#confetti i{position:absolute;width:10px;height:14px;border-radius:2px;animation:confetti 1.5s cubic-bezier(.2,.6,.4,1) forwards}
+
+/* ---------- scene plants ---------- */
+.sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite alternate}
+.vine{transform-box:fill-box;transform-origin:50% 0;animation:sway 7s ease-in-out infinite alternate}
+.growlight{animation:blink 5s ease-in-out infinite}
+
+/* ---------- keyframes ---------- */
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-6px) rotate(1deg)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes talk{0%,100%{transform:rotate(0)}30%{transform:rotate(-3deg) translateY(-4px)}60%{transform:rotate(2deg)}}
+@keyframes hop{0%{transform:translateY(0) scale(1,1)}15%{transform:translateY(0) scale(1.08,.9)}40%{transform:translateY(-34%) scale(.95,1.06)}60%{transform:translateY(0) scale(1.06,.92)}75%{transform:translateY(-14%) scale(.98,1.03)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes shake{0%,100%{transform:translateX(0) rotate(0)}15%{transform:translateX(-7%) rotate(-6deg)}30%{transform:translateX(6%) rotate(5deg)}45%{transform:translateX(-5%) rotate(-4deg)}60%{transform:translateX(4%) rotate(3deg)}80%{transform:translateX(-2%) rotate(-1deg)}}
+@keyframes slideInL{from{transform:translateX(-140%) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideInR{from{transform:translateX(160%);opacity:0}to{transform:none;opacity:1}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
+@keyframes flicker{from{transform:scaleX(.8)}to{transform:scaleX(1.15)}}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-14px)}}
+@keyframes leak{from{left:var(--from,30%);opacity:1}to{left:calc(var(--from,30%) - 22%);opacity:0}}
+@keyframes confetti{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}}
+
+/* ---------- respect "reduce motion" ---------- */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+  #rocky.hop,#rocky.shake,.mini img.hop,.mini img.shake{animation:none !important}
+  .sway,.vine,.growlight,#grace,#rocky,.rocky-wrap,.logo .dot{animation:none !important}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo"><span class="dot" aria-hidden="true"></span> Mission: Loan-Free Home</div>
+  <div class="hud-summary" aria-live="polite">
+    <span class="chip">Distance left <b id="hudBal">$0</b></span>
+    <span class="chip">Home by <b id="hudDate">—</b> <span class="est">EST.</span></span>
+    <span class="saved" id="savedNote">Saved on this device only</span>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- ============ SHIP STAGE (left on desktop, top on phone) ============ -->
+  <aside class="stage-col">
+    <section class="stage" id="stage" aria-label="Spaceship with Grace and Rocky">
+      <svg id="scene" viewBox="0 0 800 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+      <img id="grace" class="char" src="grace.png" alt="Grace, the astronaut">
+      <div class="rocky-wrap">
+        <div class="rbubble" id="rockyBubble" role="status" aria-live="polite"></div>
+        <img id="rocky" src="rocky.png" alt="Rocky, the alien">
+      </div>
+    </section>
+    <section class="comms" id="comms" aria-live="polite">
+      <div class="who" id="whoName">GRACE</div>
+      <p class="line" id="commsLine"></p>
+      <div class="comms-ctrl" id="commsCtrl">
+        <div class="dots" id="stepDots" aria-hidden="true"></div>
+        <button class="btn ghost small" id="backBtn">Back</button>
+        <button class="btn small" id="nextBtn">Next</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============ MISSION CONTROL ============ -->
+  <main>
+    <nav class="tabs" role="tablist" aria-label="Mission sections">
+      <button class="tab" role="tab" data-tab="learn"><span class="n">1</span>Training</button>
+      <button class="tab" role="tab" data-tab="loans"><span class="n">2</span>My loans</button>
+      <button class="tab" role="tab" data-tab="timeline"><span class="n">3</span>Timeline</button>
+      <button class="tab" role="tab" data-tab="booster"><span class="n">4</span>Booster</button>
+      <button class="tab" role="tab" data-tab="goal"><span class="n">5</span>Goal</button>
+      <button class="tab" role="tab" data-tab="checklist"><span class="n">6</span>Checklist</button>
+    </nav>
+
+    <!-- 1. TRAINING LEVELS -->
+    <section class="panel" id="tab-learn" role="tabpanel">
+      <div class="levels" id="levelPicker"></div>
+      <div class="card">
+        <p class="hud" id="lvlHud">Level 1</p>
+        <h2 id="lvlTitle"></h2>
+        <div class="mvis" id="mvis" data-vis="distance">
+          <div class="leak" id="leakDrops"></div>
+          <div class="leaklbl" id="leakLbl" style="left:4%">fuel leak: interest</div>
+          <div class="vship" id="vship"></div>
+          <div class="vhome" id="vhome"></div>
+          <div class="dist" id="vdist">Distance left: <b>$10,000</b></div>
+        </div>
+        <div id="lvlExtra"></div>
+        <div class="term" id="termBox" hidden></div>
+        <p class="small muted" style="margin-top:12px">Use <b>Next</b> under the ship to move through the conversation.</p>
+      </div>
+    </section>
+
+    <!-- 2. LOANS -->
+    <section class="panel" id="tab-loans" role="tabpanel">
+      <div class="banner" id="sampleBanner" hidden>
+        These are <b>sample loans</b> so you can explore. Change them to match your real loans, or remove them and add your own.
+      </div>
+      <div id="loanList"></div>
+      <div class="row">
+        <button class="btn" id="addLoan">+ Add a loan</button>
+        <button class="btn ghost" id="loadSample">Load sample loans</button>
+      </div>
+      <p class="small muted" style="margin-top:12px">Tip: find exact numbers on your servicer's website or on StudentAid.gov. The slider gets you close and the box takes exact amounts.</p>
+    </section>
+
+    <!-- 3. TIMELINE -->
+    <section class="panel" id="tab-timeline" role="tabpanel">
+      <div class="card">
+        <p class="hud">Payoff timeline</p>
+        <h2>When does each loan reach home? <span class="est">ESTIMATE</span></h2>
+        <div class="seg" role="group" aria-label="Which plan to show" style="margin:6px 0 8px">
+          <button id="tlBase" aria-pressed="true">Minimums only</button>
+          <button id="tlPlan" aria-pressed="false">With booster</button>
+        </div>
+        <p class="small muted" id="tlNote"></p>
+        <div id="tlWarn"></div>
+        <div class="axis" id="tlAxis" aria-hidden="true"></div>
+        <div id="tlRows"></div>
+      </div>
+      <div class="legend" style="margin:-4px 4px 14px">
+        <span><i style="background:var(--time)"></i>Bar length = time until paid off</span>
+        <span><i style="background:var(--principal)"></i>Principal you repay</span>
+        <span><i style="background:var(--interest)"></i>Interest (fuel leak) you pay</span>
+      </div>
+    </section>
+
+    <!-- 4. BOOSTER -->
+    <section class="panel" id="tab-booster" role="tabpanel">
+      <div class="card">
+        <p class="hud">Extra payment simulator</p>
+        <h2>Fire the booster</h2>
+        <div id="extraField"></div>
+        <div class="lanes" id="lanes">
+          <div class="lane base" id="laneBase">
+            <div class="lane-label"><span>Minimums only</span><span class="st" id="laneBaseSt"></span></div>
+            <div class="lane-track"><div class="trail"></div><div class="lane-ship"></div><div class="lane-home"></div></div>
+          </div>
+          <div class="lane plan" id="lanePlan">
+            <div class="lane-label"><span>Minimums + booster</span><span class="st" id="lanePlanSt"></span></div>
+            <div class="lane-track"><div class="trail"></div><div class="lane-ship"></div><div class="lane-home"></div></div>
+          </div>
+        </div>
+        <div class="lane-pop" id="lanePop" aria-live="polite"></div>
+        <div class="row"><button class="btn amber" id="launchBtn">🚀 Launch both ships</button><span class="spacer"></span><span class="clock mono" id="laneClock">Month 0</span></div>
+        <div class="big-stats">
+          <div class="bigstat"><div class="k">Months saved</div><div class="v" id="bsMonths">0</div><div class="s" id="bsMonthsS"></div></div>
+          <div class="bigstat"><div class="k">New payoff date</div><div class="v" id="bsDate">—</div><div class="s" id="bsDateS"></div></div>
+          <div class="bigstat"><div class="k">Interest saved</div><div class="v" id="bsInt">$0</div><div class="s">estimate</div></div>
+        </div>
+        <div id="bsWarn"></div>
+        <table class="compare" aria-label="Comparison of payment plans">
+          <thead><tr><th></th><th>Minimums only</th><th>With booster</th></tr></thead>
+          <tbody id="cmpBody"></tbody>
+        </table>
+        <p class="small muted" id="rollNote" style="margin-top:8px"></p>
+      </div>
+      <div class="card">
+        <p class="hud">Where does the extra go?</p>
+        <div class="choice" role="radiogroup" aria-label="Payoff order">
+          <label><input type="radio" name="strategy" value="avalanche"><span><b>Highest interest rate first</b><br><span class="small muted">Plugs the biggest leak first. Usually saves the most money.</span></span></label>
+          <label><input type="radio" name="strategy" value="snowball"><span><b>Smallest balance first</b><br><span class="small muted">Pays off whole loans sooner. Quick wins feel great.</span></span></label>
+        </div>
+        <p class="small" style="margin-top:12px"><b>Booster target order</b>. When a loan is paid off, its payment rolls into the next one:</p>
+        <ol class="order-list" id="orderList"></ol>
+      </div>
+    </section>
+
+    <!-- 5. GOAL -->
+    <section class="panel" id="tab-goal" role="tabpanel">
+      <div class="card">
+        <p class="hud">Goal planner</p>
+        <h2>How long do you want this to take?</h2>
+        <div id="goalField"></div>
+        <div class="goal-inputs">
+          <label>Years<div class="numbox"><input type="number" id="goalYears" inputmode="numeric" min="0" max="30" step="1" aria-label="Goal years"></div></label>
+          <label>Months<div class="numbox"><input type="number" id="goalMonthsBox" inputmode="numeric" min="0" max="11" step="1" aria-label="Goal extra months"></div></label>
+        </div>
+      </div>
+      <div class="card" id="goalResult"></div>
+      <div class="card" id="goalPlanCard">
+        <p class="hud">Month-by-month plan <span class="est">ESTIMATE</span></p>
+        <p class="small muted">How much to pay on each loan. Months with the same amounts are grouped together.</p>
+        <div class="phases" id="phaseList"></div>
+        <details id="monthDetails" style="margin-top:10px">
+          <summary>Show every single month</summary>
+          <div class="table-wrap" id="monthTableWrap"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 6. CHECKLIST -->
+    <section class="panel" id="tab-checklist" role="tabpanel">
+      <div class="card">
+        <p class="hud">Mission checklist</p>
+        <h2>Real-world launch steps</h2>
+        <div class="row" style="margin:8px 0"><span id="chkCount" class="small muted">0 of 7 complete</span></div>
+        <div class="progress" aria-hidden="true"><i id="chkBar"></i></div>
+        <ul class="checks" id="checkList"></ul>
+        <div class="mission-done" id="missionDone">🚀 Mission ready! Every step complete. Amaze amaze amaze!</div>
+      </div>
+    </section>
+
+    <!-- FOOTER: disclaimer, privacy, reset, self-check -->
+    <section class="card foot">
+      <p class="hud">Ship's log</p>
+      <p><b>Educational only, not financial advice.</b> Every number here is an <b>estimate</b>. It assumes fixed interest rates, on-time payments, no fees, and interest added once a month (real servicers often count interest daily). Repayment plans and rules change, so check <a href="https://studentaid.gov/" target="_blank" rel="noopener">StudentAid.gov</a> or ask your loan servicer before making decisions.</p>
+      <p><b>Your privacy:</b> everything you type is saved only in this browser on this device. Nothing is sent anywhere.</p>
+      <button class="btn warn small" id="resetBtn">Reset my data</button>
+      <details style="margin-top:10px">
+        <summary>Accuracy self-check (for the curious)</summary>
+        <p class="small">These automatic checks run the calculator against known answers.</p>
+        <ul class="tests" id="testList"></ul>
+      </details>
+    </section>
+  </main>
+</div>
+
+<div class="mini" id="mini" aria-hidden="true"><div class="mb" id="miniText"></div><img id="miniImg" src="rocky.png" alt=""></div>
+<div id="confetti" aria-hidden="true"></div>
+
+<!-- =========================================================
+     LOAN MATH
+     Pure calculation functions only: no page or display code.
+     Everything else in this file uses these functions.
+     ========================================================= -->
+<script id="loan-math">
+'use strict';
+const LoanMath = (() => {
+  /** Safety stop: never simulate more than 100 years. */
+  const MAX_MONTHS = 1200;
+
+  /** Round to whole cents. */
+  const round2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
+
+  /** Yearly percentage rate (e.g. 6.5) -> monthly decimal rate (0.0054166...). */
+  const monthlyRate = apr => (Number(apr) || 0) / 100 / 12;
+
+  /** One month of interest ("fuel leak") on a balance, in cents. */
+  const monthlyInterest = (balance, apr) => round2(Math.max(0, balance) * monthlyRate(apr));
+
+  /** Standard fixed payment that pays off `principal` in `months` months. */
+  function amortizedPayment(principal, apr, months) {
+    const P = Number(principal) || 0, n = Math.max(1, Math.round(months)), r = monthlyRate(apr);
+    if (P <= 0) return 0;
+    if (r === 0) return P / n;
+    return P * r / (1 - Math.pow(1 + r, -n));
+  }
+
+  /** Does this loan's minimum payment beat its monthly interest? (If not, the balance never shrinks.) */
+  function coversInterest(loan) {
+    const bal = Number(loan.balance) || 0;
+    if (bal <= 0) return true;
+    return (Number(loan.minPayment) || 0) > monthlyInterest(bal, loan.rate);
+  }
+
+  /** Order loans for extra money. avalanche = highest rate first, snowball = smallest balance first. */
+  function priority(strategy) {
+    if (strategy === 'snowball') return (a, b) => (a.balance - b.balance) || (b.rate - a.rate) || (a.index - b.index);
+    return (a, b) => (b.rate - a.rate) || (a.balance - b.balance) || (a.index - b.index);
+  }
+
+  /**
+   * Month-by-month payoff simulation.
+   * loans: [{balance, rate, minPayment}]
+   * opts.rollover = false -> "minimums only": each loan pays its own minimum, nothing more.
+   * opts.rollover = true (default) -> one fixed monthly budget (all minimums + extra).
+   *   Each loan gets its minimum; everything left (extra + payments freed by paid-off loans)
+   *   goes to the priority loan, then overflows to the next.
+   * The final payment on each loan is trimmed so it never overpays (leftover pennies under $1 are folded in).
+   * Stops safely (never: true) when the balance can't shrink, or after MAX_MONTHS.
+   */
+  function simulate(loans, opts = {}) {
+    const extra = Math.max(0, Number(opts.extra) || 0);
+    const rollover = opts.rollover !== false;
+    const record = !!opts.recordSchedule;
+    const cmp = priority(opts.strategy);
+    const st = loans.map((l, i) => {
+      const bal = round2(Math.max(0, Number(l.balance) || 0));
+      return { index: i, rate: Number(l.rate) || 0, minPayment: Math.max(0, Number(l.minPayment) || 0),
+        start: bal, balance: bal, paid: 0, interest: 0, months: 0, done: bal <= 0, never: false, thisPay: 0 };
+    });
+    const budget = round2(st.reduce((a, s) => a + s.minPayment, 0) + (rollover ? extra : 0));
+    const schedule = [];
+    let month = 0, stuck = 0;
+    let prevTotal = st.reduce((a, s) => a + s.balance, 0);
+
+    while (st.some(s => !s.done) && month < MAX_MONTHS) {
+      month++;
+      const active = st.filter(s => !s.done);
+      // 1. The fuel leak: interest is added to every unpaid loan.
+      let monthInt = 0;
+      for (const s of active) {
+        s.before = s.balance;
+        const i = round2(s.balance * monthlyRate(s.rate));
+        s.balance = round2(s.balance + i);
+        s.interest = round2(s.interest + i);
+        s.thisPay = 0; monthInt += i;
+      }
+      // 2. Engine thrust: every loan gets its minimum (never more than it owes).
+      let pool = budget;
+      for (const s of active) {
+        const pay = Math.min(s.minPayment, s.balance);
+        s.balance = round2(s.balance - pay); s.thisPay = pay; pool = round2(pool - pay);
+      }
+      // 3. Booster + rollover: leftover budget goes to loans in priority order.
+      if (rollover && pool > 0) {
+        for (const s of active.filter(s => s.balance > 0).sort(cmp)) {
+          if (pool <= 0) break;
+          const pay = Math.min(pool, s.balance);
+          s.balance = round2(s.balance - pay); s.thisPay = round2(s.thisPay + pay); pool = round2(pool - pay);
+        }
+      }
+      // 4. Leftover pennies: a remainder under $1 is folded into this month's payment
+      //    (servicers adjust the final payment the same way), so no extra month for 61 cents.
+      for (const s of active) {
+        if (s.balance > 0 && s.balance < 1 && s.thisPay > 0) { s.thisPay = round2(s.thisPay + s.balance); s.balance = 0; }
+      }
+      for (const s of active) {
+        s.paid = round2(s.paid + s.thisPay);
+        if (s.balance <= 0.004) { s.balance = 0; s.done = true; s.months = month; }
+        // Minimums-only: a fixed payment that didn't shrink the balance never will.
+        else if (!rollover && s.balance >= s.before) { s.done = true; s.never = true; }
+      }
+      const total = st.reduce((a, s) => a + s.balance, 0);
+      if (record) {
+        schedule.push({ month, interest: round2(monthInt),
+          payments: st.map(s => active.includes(s) ? s.thisPay : 0),
+          balances: st.map(s => s.balance), total: round2(total),
+          paid: round2(active.reduce((a, s) => a + s.thisPay, 0)) });
+      }
+      // Shared budget: if the total hasn't shrunk for 12 months, stop. It is not going to.
+      if (rollover) {
+        stuck = total >= prevTotal - 0.004 ? stuck + 1 : 0;
+        if (stuck >= 12) { st.filter(s => !s.done).forEach(s => { s.done = true; s.never = true; }); }
+      }
+      prevTotal = total;
+    }
+    st.filter(s => !s.done).forEach(s => { s.never = true; }); // hit the 100-year safety stop
+
+    const out = st.map(s => ({ index: s.index, startBalance: s.start, never: s.never,
+      months: s.never ? Infinity : s.months, totalPaid: s.paid, totalInterest: s.interest }));
+    const never = out.some(l => l.never);
+    return {
+      loans: out, never, budget, schedule,
+      months: never ? Infinity : out.reduce((m, l) => Math.max(m, l.months), 0),
+      totalPaid: round2(out.reduce((a, l) => a + l.totalPaid, 0)),
+      totalInterest: round2(out.reduce((a, l) => a + l.totalInterest, 0)),
+      startBalance: round2(out.reduce((a, l) => a + l.startBalance, 0)),
+    };
+  }
+
+  /**
+   * Goal solver: smallest extra (to the cent, from 0 to maxExtra) that finishes within targetMonths.
+   * status: 'ahead'       - minimum payments alone already finish by the goal
+   *         'ok'          - goal reachable; extra = amount above minimums
+   *         'unreachable' - not possible within maxExtra; plan = closest option (maxExtra)
+   *         'empty'       - nothing owed
+   */
+  function solveGoal(loans, targetMonths, opts = {}) {
+    const strategy = opts.strategy || 'avalanche';
+    const maxExtra = opts.maxExtra ?? 5000;
+    const target = Math.max(1, Math.round(targetMonths));
+    const mins = round2(loans.reduce((a, l) => a + Math.max(0, Number(l.minPayment) || 0), 0));
+    const owed = loans.reduce((a, l) => a + Math.max(0, Number(l.balance) || 0), 0);
+    const run = x => simulate(loans, { extra: x, strategy, recordSchedule: true });
+    const fits = p => !p.never && p.months <= target;
+    const base = simulate(loans, { rollover: false, recordSchedule: true });
+    const pack = (status, extra, plan) => ({ status, extra: round2(extra), mins, total: round2(mins + extra), plan, base, target });
+    if (owed <= 0) return pack('empty', 0, base);
+    if (fits(base)) return pack('ahead', 0, base);
+    const zero = run(0);
+    if (fits(zero)) return pack('ok', 0, zero);
+    const most = run(maxExtra);
+    if (!fits(most)) return pack('unreachable', maxExtra, most);
+    let lo = 0, hi = Math.round(maxExtra * 100);          // search in whole cents
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (fits(simulate(loans, { extra: mid / 100, strategy }))) hi = mid; else lo = mid;
+    }
+    return pack('ok', hi / 100, run(hi / 100));
+  }
+
+  /** Group consecutive months that have identical payments, for a readable plan. */
+  function phases(schedule) {
+    const out = [];
+    for (const row of schedule) {
+      const key = row.payments.map(p => p.toFixed(2)).join('|');
+      const last = out[out.length - 1];
+      if (last && last.key === key) last.to = row.month;
+      else out.push({ key, from: row.month, to: row.month, payments: row.payments.slice(), total: row.paid });
+    }
+    return out;
+  }
+
+  return { MAX_MONTHS, round2, monthlyRate, monthlyInterest, amortizedPayment, coversInterest, simulate, solveGoal, phases };
+})();
+
+/* ------------- Accuracy tests (also shown in the footer) ------------- */
+function runSelfTests() {
+  const M = LoanMath, T = [];
+  const check = (name, pass, detail) => T.push({ name, pass: !!pass, detail });
+  const near = (a, b, tol) => Math.abs(a - b) <= tol;
+  const money = x => '$' + x.toFixed(2);
+
+  const pay = M.amortizedPayment(30000, 6.5, 120);
+  check('$30,000 at 6.5% over 10 years costs about $341/month', near(pay, 341, 1), money(pay));
+  const one = M.simulate([{ balance: 30000, rate: 6.5, minPayment: M.round2(pay) }], { rollover: false, recordSchedule: true });
+  check('…and about $10,900 in total interest', near(one.totalInterest, 10900, 100), money(one.totalInterest));
+  check('…and finishes in 10 years (120 months)', one.months === 120, one.months + ' months');
+  const last = one.schedule[one.schedule.length - 1];
+  check('Final payment does not overpay', last.payments[0] < M.round2(pay) + 1 && last.total === 0 && near(one.totalPaid, 30000 + one.totalInterest, 0.001),
+    'last payment ' + money(last.payments[0]) + ', ending balance ' + money(last.total));
+
+  const g = M.solveGoal([{ balance: 30000, rate: 6.5, minPayment: M.round2(pay) }], 60, { strategy: 'avalanche', maxExtra: 5000 });
+  check('5-year goal needs about $587/month', g.status === 'ok' && near(g.total, 587, 1.5), money(g.total));
+  check('…which is about $246 extra', near(g.extra, 246, 1.5), money(g.extra));
+  check('…and finishes within 60 months', g.plan.months <= 60, g.plan.months + ' months');
+
+  const two = [{ balance: 15000, rate: 6.5, minPayment: 170.32 }, { balance: 15000, rate: 6.5, minPayment: 170.32 }];
+  const t1 = M.simulate(two, { rollover: false }), t2 = M.simulate(two, { extra: 0 });
+  check('Two $15,000 loans at $170.32 each finish in about 10 years', near(t1.months, 120, 1) && near(t2.months, 120, 1), t1.months + ' months');
+  check('…and match the single-loan totals', near(t1.totalInterest, one.totalInterest, 5) && near(t1.totalPaid, one.totalPaid, 5),
+    'interest ' + money(t1.totalInterest) + ' vs ' + money(one.totalInterest));
+
+  const t0 = performance.now();
+  const bad = M.simulate([{ balance: 10000, rate: 6, minPayment: 40 }], { rollover: false });
+  const bad2 = M.simulate([{ balance: 10000, rate: 6, minPayment: 40 }], { extra: 5 });
+  check('Payment below the interest is flagged and stops safely', bad.never && bad2.never && !M.coversInterest({ balance: 10000, rate: 6, minPayment: 40 }) && performance.now() - t0 < 200,
+    'stopped in ' + Math.round(performance.now() - t0) + ' ms');
+
+  const pair = [{ balance: 8000, rate: 9, minPayment: 100 }, { balance: 3000, rate: 4, minPayment: 50 }];
+  const av = M.simulate(pair, { extra: 200, strategy: 'avalanche' }), sb = M.simulate(pair, { extra: 200, strategy: 'snowball' });
+  check('Highest rate first pays the 9% loan first', av.loans[0].months < av.loans[1].months, av.loans.map(l => l.months).join(' vs ') + ' months');
+  check('Smallest balance first pays the $3,000 loan first', sb.loans[1].months < sb.loans[0].months, sb.loans.map(l => l.months).join(' vs ') + ' months');
+  check('Highest rate first saves at least as much interest', av.totalInterest <= sb.totalInterest, money(av.totalInterest) + ' vs ' + money(sb.totalInterest));
+
+  const roll = M.simulate([{ balance: 1000, rate: 0, minPayment: 100 }, { balance: 5000, rate: 0, minPayment: 100 }], { extra: 0, recordSchedule: true });
+  check('A paid-off loan\'s payment rolls into the next loan', roll.schedule[10].payments[1] === 200, 'month 11 payment ' + money(roll.schedule[10].payments[1]));
+  const zero = M.simulate([{ balance: 1200, rate: 0, minPayment: 100 }], { rollover: false });
+  check('0% loan: $1,200 at $100/month takes 12 months, $0 interest', zero.months === 12 && zero.totalInterest === 0, zero.months + ' months');
+  const far = M.solveGoal([{ balance: 200000, rate: 12, minPayment: 2100 }], 12, { maxExtra: 5000 });
+  check('An impossible goal is reported as out of reach', far.status === 'unreachable', far.status);
+  const ahead = M.solveGoal([{ balance: 30000, rate: 6.5, minPayment: 340.65 }], 180, { maxExtra: 5000 });
+  check('A goal longer than the minimum timeline is "already ahead"', ahead.status === 'ahead', ahead.status);
+  return T;
+}
+</script>
+
+<!-- =========================================================
+     THE APP  (screens, characters, saving)
+     ========================================================= -->
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- slider limits ---------- */
+const LIMITS = {
+  balance:    { min: 0, max: 200000, step: 100, dp: 2 },
+  rate:       { min: 0, max: 20, step: 0.05, dp: 3 },
+  minPayment: { min: 0, max: 4000, step: 1, dp: 2 },
+  extra:      { min: 0, max: 5000, step: 5, dp: 2 },
+  goal:       { min: 1, max: 360, step: 1, dp: 0 },
+};
+
+/* ---------- formatting ---------- */
+const USD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const USD2 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = x => USD0.format(Math.round(x));      // totals: whole dollars
+const cents = x => USD2.format(x);                  // monthly payments: exact cents
+function duration(m) {
+  if (!isFinite(m)) return 'Never';
+  if (m <= 0) return 'Paid off';
+  const y = Math.floor(m / 12), mo = m % 12, parts = [];
+  if (y) parts.push(y + (y === 1 ? ' yr' : ' yrs'));
+  if (mo) parts.push(mo + (mo === 1 ? ' mo' : ' mos'));
+  return parts.join(' ');
+}
+function monthDate(n) {                       // month 1 = next month's payment
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n);
+  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+const payoffDate = m => !isFinite(m) ? 'Never' : m <= 0 ? 'Now' : monthDate(m);
+
+/* ---------- sample data ---------- */
+function sampleLoans() {
+  const mk = (name, type, balance, rate, months = 120) => ({ id: newId(), name, type, balance, rate,
+    minPayment: centsUp(LoanMath.amortizedPayment(balance, rate, months)) });
+  return [
+    mk('Federal Subsidized', 'federal', 5500, 4.99),
+    mk('Federal Unsubsidized', 'federal', 8000, 5.5),
+    mk('Grad PLUS', 'federal', 12000, 8.05),
+    mk('Private bank loan', 'private', 9500, 9.25, 180),
+  ];
+}
+/** Servicers round a payment up to the next cent, so the loan really finishes on time. */
+const centsUp = x => Math.ceil(LoanMath.round2(x * 100)) / 100;
+function newId() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/* ---------- saved state (browser only) ---------- */
+const STORE_KEY = 'loanMission.v1';
+function defaultState() {
+  return { v: 1, loans: sampleLoans(), sample: true, extra: 100, strategy: 'avalanche', goalMonths: 60,
+    checklist: {}, levelsDone: {}, level: 0, step: 0, tab: 'learn', tlMode: 'base' };
+}
+function sanitize(s) {
+  const d = defaultState();
+  if (!s || typeof s !== 'object') return d;
+  const num = (v, lim, fb) => { v = Number(v); return isFinite(v) ? Math.min(lim.max, Math.max(lim.min, v)) : fb; };
+  const loans = Array.isArray(s.loans) ? s.loans.filter(l => l && typeof l === 'object').map(l => ({
+    id: typeof l.id === 'string' ? l.id : newId(),
+    name: String(l.name ?? 'Loan').slice(0, 40),
+    type: ['federal', 'private', 'unsure'].includes(l.type) ? l.type : 'unsure',
+    balance: num(l.balance, LIMITS.balance, 0), rate: num(l.rate, LIMITS.rate, 0), minPayment: num(l.minPayment, LIMITS.minPayment, 0),
+  })) : d.loans;
+  return { ...d, loans, sample: !!s.sample,
+    extra: num(s.extra, LIMITS.extra, d.extra),
+    strategy: s.strategy === 'snowball' ? 'snowball' : 'avalanche',
+    goalMonths: Math.round(num(s.goalMonths, LIMITS.goal, 60)),
+    checklist: s.checklist && typeof s.checklist === 'object' ? s.checklist : {},
+    levelsDone: s.levelsDone && typeof s.levelsDone === 'object' ? s.levelsDone : {},
+    level: Math.round(num(s.level, { min: 0, max: 4 }, 0)), step: Math.max(0, Math.round(Number(s.step) || 0)),
+    tab: ['learn', 'loans', 'timeline', 'booster', 'goal', 'checklist'].includes(s.tab) ? s.tab : 'learn',
+    tlMode: s.tlMode === 'plan' ? 'plan' : 'base' };
+}
+function loadState() {
+  try { const raw = localStorage.getItem(STORE_KEY); if (raw) return sanitize(JSON.parse(raw)); } catch (e) { /* storage blocked */ }
+  return defaultState();
+}
+let state = loadState();
+let saveTimer;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const note = $('#savedNote');
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); note.textContent = 'Saved on this device ✓'; note.classList.add('flash');
+      setTimeout(() => note.classList.remove('flash'), 900);
+    } catch (e) { note.textContent = 'This browser is not letting the page save'; }
+  }, 250);
+}
+
+/* =========================================================
+   ROCKY & GRACE
+   ========================================================= */
+const GOOD = 'Amaze amaze amaze!', BAD = 'Bad bad bad!';
+let lastReactAt = 0, pendingReact = null, pendingTimer = null, bubbleTimer = null, lastReactKey = '', lastReactKeyAt = 0;
+let stageVisible = true;
+
+/** Rocky reacts: kind = 'good' | 'bad'. Rate-limited so it never spams. */
+function react(kind, extraWords, graceLine) {
+  const key = kind + '|' + (extraWords || '');
+  const now = Date.now();
+  if (key === lastReactKey && now - lastReactKeyAt < 4000) return;   // same reaction just happened
+  const wait = 1400 - (now - lastReactAt);
+  if (wait > 0) {                                                     // too soon: keep only the newest
+    pendingReact = [kind, extraWords, graceLine];
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(() => { const p = pendingReact; pendingReact = null; if (p) react(...p); }, wait);
+    return;
+  }
+  lastReactAt = now; lastReactKey = key; lastReactKeyAt = now;
+  const text = (kind === 'good' ? GOOD : BAD) + (extraWords ? ' ' + extraWords : '');
+  const b = $('#rockyBubble'), img = $('#rocky');
+  b.textContent = text; b.className = 'rbubble show ' + kind;
+  img.classList.remove('hop', 'shake'); void img.offsetWidth; img.classList.add(kind === 'good' ? 'hop' : 'shake');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => { b.classList.remove('show'); img.classList.remove('hop', 'shake'); }, 2800);
+  if (!stageVisible) {                                    // ship scrolled away: mini Rocky pops up
+    const m = $('#mini'), mi = $('#miniImg');
+    $('#miniText').textContent = text; m.className = 'mini show ' + kind;
+    mi.classList.remove('hop', 'shake'); void mi.offsetWidth; mi.classList.add(kind === 'good' ? 'hop' : 'shake');
+    setTimeout(() => m.classList.remove('show'), 2800);
+  }
+  if (graceLine && state.tab !== 'learn') say('grace', graceLine);
+}
+
+/** Put a line in the comms panel. */
+function say(who, text) {
+  const n = $('#whoName'), l = $('#commsLine');
+  n.textContent = who === 'rocky' ? 'ROCKY' : 'GRACE';
+  n.className = 'who ' + who;
+  $('#comms').style.setProperty('--tail', who === 'rocky' ? '78%' : '20%');
+  l.textContent = text; l.classList.remove('pop'); void l.offsetWidth; l.classList.add('pop');
+  if (who === 'grace') { const g = $('#grace'); g.classList.remove('talk'); void g.offsetWidth; g.classList.add('talk'); }
+}
+
+function confetti(n = 36) {
+  if (REDUCED.matches) return;
+  const box = $('#confetti'), colors = ['#5ee7ff', '#7dffa8', '#ffc65c', '#ff86d8', '#ffffff'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i');
+    c.style.left = (40 + Math.random() * 20) + '%'; c.style.top = '55%';
+    c.style.background = colors[i % colors.length];
+    c.style.setProperty('--dx', (Math.random() * 2 - 1) * 45 + 'vw');
+    c.style.setProperty('--dy', -(20 + Math.random() * 50) + 'vh');
+    c.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+    c.style.animationDelay = (Math.random() * 0.15) + 's';
+    box.appendChild(c); setTimeout(() => c.remove(), 1800);
+  }
+}
+
+/* ---------- drawn bits: rocket, planet, ship interior ---------- */
+const ROCKET = `<svg class="rocket" viewBox="-22 0 86 32" aria-hidden="true">
+  <g class="flame-booster"><path d="M8 16 L-21 6 L-12 16 L-21 26 Z" fill="#5ee7ff"/><path d="M8 16 L-10 11 L-5 16 L-10 21 Z" fill="#e6fbff"/></g>
+  <g class="flame"><path d="M10 16 L-5 9 L0 16 L-5 23 Z" fill="#ff9f43"/><path d="M10 16 L1 12.5 L3.5 16 L1 19.5 Z" fill="#fff3b0"/></g>
+  <path d="M14 8 L8 1 H19 L27 8 Z M14 24 L8 31 H19 L27 24 Z" fill="#ff6b7a" stroke="#1b2a3c" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M10 8 H40 C52 8 60 12 63 16 C60 20 52 24 40 24 H10 Z" fill="#e9eef5" stroke="#1b2a3c" stroke-width="2"/>
+  <circle cx="42" cy="16" r="4.5" fill="#5ee7ff" stroke="#1b2a3c" stroke-width="2"/></svg>`;
+const PLANET = `<svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">
+  <circle cx="20" cy="20" r="19" fill="#5ee7ff" opacity=".18"/><circle cx="20" cy="20" r="15" fill="#1c7ed6"/>
+  <path d="M9 15 C13 10 18 13 17 17 C16 21 11 20 9 15 Z M21 24 C25 20 31 22 30 27 C28 31 22 30 21 24 Z M22 9 C25 8 28 10 27 13 C25 14 22 12 22 9 Z" fill="#51cf66"/>
+  <circle cx="20" cy="20" r="15" fill="none" stroke="#a5d8ff" stroke-width="1.5"/></svg>`;
+
+function buildScene() {
+  let seed = 20261104;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const greens = ['#1f7a3a', '#2b8a3e', '#2f9e44', '#37b24d', '#40c057', '#51cf66', '#69db7c', '#8ce99a'];
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  let s = `<defs>
+    <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2f49"/><stop offset="1" stop-color="#0a1422"/></linearGradient>
+    <radialGradient id="gGlow" cx=".5" cy="0" r=".95"><stop offset="0" stop-color="#ff7ad9" stop-opacity=".32"/><stop offset=".55" stop-color="#8a5cff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gPlanet" cx=".35" cy=".35" r=".75"><stop offset="0" stop-color="#8ce99a"/><stop offset=".5" stop-color="#1c7ed6"/><stop offset="1" stop-color="#0b2a55"/></radialGradient>
+    <linearGradient id="gPlanter" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5876"/><stop offset="1" stop-color="#1c2d42"/></linearGradient>
+    <clipPath id="cPort"><circle cx="400" cy="135" r="74"/></clipPath>
+    <g id="leaf"><path d="M0 0 C9 -11 31 -11 42 0 C31 11 9 11 0 0 Z"/><path d="M3 0 L38 0" stroke="#0b3d1c" stroke-opacity=".45" stroke-width="1.4"/></g>
+  </defs>
+  <rect width="800" height="400" fill="url(#gWall)"/>`;
+  // wall panels with rivets and little status lights
+  for (let x = -40; x < 820; x += 150) {
+    s += `<rect x="${x + 6}" y="34" width="138" height="290" rx="10" fill="#132339" stroke="#24405f" stroke-width="2"/>`;
+    for (const [rx, ry] of [[14, 44], [134, 44], [14, 312], [134, 312]]) s += `<circle cx="${x + rx}" cy="${ry}" r="2.5" fill="#3a5674"/>`;
+    s += `<rect x="${x + 22}" y="60" width="34" height="8" rx="4" fill="${rnd() > .5 ? '#7dffa8' : '#5ee7ff'}" opacity=".55"/>`;
+  }
+  // porthole with stars and the home planet
+  let stars = '';
+  for (let i = 0; i < 40; i++) stars += `<circle cx="${(326 + rnd() * 148).toFixed(1)}" cy="${(61 + rnd() * 148).toFixed(1)}" r="${(0.5 + rnd() * 1.3).toFixed(2)}" fill="#fff" opacity="${(0.4 + rnd() * 0.6).toFixed(2)}"/>`;
+  s += `<circle cx="400" cy="135" r="90" fill="#0d1a2b" stroke="#2f4a66" stroke-width="4"/>
+    <g clip-path="url(#cPort)"><rect x="320" y="55" width="160" height="160" fill="#030712"/>${stars}<circle cx="432" cy="168" r="30" fill="url(#gPlanet)"/></g>
+    <circle cx="400" cy="135" r="78" fill="none" stroke="#7d93ab" stroke-width="9"/><circle cx="400" cy="135" r="83" fill="none" stroke="#24384f" stroke-width="2"/>`;
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; s += `<circle cx="${(400 + Math.cos(a) * 78).toFixed(1)}" cy="${(135 + Math.sin(a) * 78).toFixed(1)}" r="2.6" fill="#c4d2e0"/>`; }
+  // pipe + grow light
+  s += `<rect x="0" y="26" width="800" height="9" fill="#2a4260"/><rect x="0" y="26" width="800" height="2" fill="#4d6c8f"/>
+    <rect width="800" height="400" fill="url(#gGlow)"/>
+    <rect x="30" y="8" width="740" height="12" rx="6" fill="#ffd6f4"/><rect class="growlight" x="30" y="8" width="740" height="12" rx="6" fill="#ff7ad9" opacity=".75"/>`;
+  // hanging vines from the ceiling
+  for (const vx of [40, 120, 205, 290, 515, 600, 690, 770]) {
+    const len = 60 + rnd() * 130; let path = `M${vx} 30`, leaves = '', y = 30, x = vx;
+    for (let k = 0; y < 30 + len; k++) {
+      y += 14; x += (rnd() * 2 - 1) * 5; path += ` L${x.toFixed(1)} ${y}`;
+      const side = k % 2 ? 1 : -1;
+      leaves += `<use href="#leaf" transform="translate(${x.toFixed(1)} ${y}) rotate(${90 + side * (35 + rnd() * 30)}) scale(${(0.45 + rnd() * 0.35).toFixed(2)})" fill="${pick(greens)}"/>`;
+    }
+    s += `<g class="vine" style="animation-delay:-${(rnd() * 7).toFixed(2)}s"><path d="${path}" stroke="#2b6b3a" stroke-width="2.5" fill="none"/>${leaves}</g>`;
+  }
+  // a plant: several curved stems with leaves
+  const plant = (x, baseY, h, n, scale, palette) => {
+    let g = `<g class="sway" style="animation-delay:-${(rnd() * 6).toFixed(2)}s;animation-duration:${(5 + rnd() * 3).toFixed(1)}s">`;
+    for (let k = 0; k < n; k++) {
+      const ang = -90 + (rnd() * 2 - 1) * 58, rad = ang * Math.PI / 180, len = h * (0.5 + rnd() * 0.5);
+      const ex = x + Math.cos(rad) * len, ey = baseY + Math.sin(rad) * len;
+      const cx = x + Math.cos(rad) * len * 0.25 + (rnd() * 2 - 1) * 14, cy = baseY + Math.sin(rad) * len * 0.7;
+      g += `<path d="M${x} ${baseY} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="#25603a" stroke-width="2.4" fill="none"/>`;
+      const mx = x + (ex - x) * 0.55, my = baseY + (ey - baseY) * 0.55;
+      g += `<use href="#leaf" transform="translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${(ang + (rnd() > .5 ? 50 : -50)).toFixed(0)}) scale(${(scale * 0.6).toFixed(2)})" fill="${pick(palette)}"/>`;
+      g += `<use href="#leaf" transform="translate(${ex.toFixed(1)} ${ey.toFixed(1)}) rotate(${(ang + (rnd() * 2 - 1) * 22).toFixed(0)}) scale(${(scale * (0.85 + rnd() * 0.5)).toFixed(2)})" fill="${pick(palette)}"/>`;
+    }
+    return g + '</g>';
+  };
+  // back row of plants (darker), planter shelf, front row (brighter)
+  for (let x = 8; x < 800; x += 34) s += plant(x + rnd() * 10, 318, 110 + rnd() * 80, 4 + Math.floor(rnd() * 3), 1.1, greens.slice(0, 5));
+  s += `<rect x="0" y="314" width="800" height="36" fill="url(#gPlanter)"/><rect x="0" y="312" width="800" height="6" fill="#4f6d8f"/><rect x="0" y="318" width="800" height="5" fill="#3b2a1e"/>`;
+  for (let x = 0; x < 800; x += 100) s += `<rect x="${x + 40}" y="328" width="20" height="5" rx="2.5" fill="#7dffa8" opacity=".5"/>`;
+  for (let x = 20; x < 800; x += 46) s += plant(x + rnd() * 12, 318, 60 + rnd() * 60, 3 + Math.floor(rnd() * 3), 0.95, greens.slice(3));
+  // floor grate
+  s += `<rect x="0" y="350" width="800" height="50" fill="#0b1523"/>`;
+  for (let x = 0; x < 800; x += 22) s += `<rect x="${x}" y="356" width="12" height="44" fill="#101e30"/>`;
+  $('#scene').innerHTML = s;
+}
+
+/* =========================================================
+   REUSABLE SLIDER + NUMBER BOX
+   ========================================================= */
+let fieldSeq = 0;
+function makeField(o) {
+  const id = 'f' + (++fieldSeq), L = o.limits;
+  const el = document.createElement('div'); el.className = 'field';
+  el.innerHTML = `<div class="field-top"><label for="${id}">${o.label}</label>${o.hint ? `<span class="hint">${o.hint}</span>` : ''}</div>
+    <div class="field-row"><input type="range" id="${id}" min="${L.min}" max="${L.max}" step="${L.step}">
+    <div class="numbox">${o.prefix ? `<span class="unit">${o.prefix}</span>` : ''}<input type="number" inputmode="decimal" min="${L.min}" max="${L.max}" step="any" aria-label="${o.label}: exact number">${o.suffix ? `<span class="unit">${o.suffix}</span>` : ''}</div></div>`;
+  const range = el.querySelector('input[type=range]'), num = el.querySelector('input[type=number]');
+  const clamp = v => Math.min(L.max, Math.max(L.min, Number(v.toFixed(L.dp))));
+  const show = v => String(Number(v.toFixed(L.dp)));
+  const fill = () => range.style.setProperty('--fill', ((range.value - L.min) / (L.max - L.min) * 100) + '%');
+  el.setValue = v => { range.value = v; num.value = show(v); fill(); };
+  range.addEventListener('input', () => { const v = Number(range.value); num.value = show(v); fill(); o.onInput(v); });
+  range.addEventListener('change', () => o.onCommit && o.onCommit(Number(range.value)));
+  num.addEventListener('input', () => { const v = parseFloat(num.value); if (!isFinite(v)) return; const c = clamp(v); range.value = c; fill(); o.onInput(c); });
+  num.addEventListener('change', () => {
+    let v = parseFloat(num.value); if (!isFinite(v)) v = o.get();
+    v = clamp(v); el.setValue(v); o.onInput(v); o.onCommit && o.onCommit(v);
+  });
+  el.setValue(o.value);
+  return el;
+}
+
+/* =========================================================
+   CALCULATE EVERYTHING
+   ========================================================= */
+let R = null;          // latest results
+function compute() {
+  const loans = state.loans;
+  return {
+    base: LoanMath.simulate(loans, { rollover: false, recordSchedule: true }),
+    plan: LoanMath.simulate(loans, { extra: state.extra, strategy: state.strategy, recordSchedule: true }),
+    goal: LoanMath.solveGoal(loans, state.goalMonths, { strategy: state.strategy, maxExtra: LIMITS.extra.max }),
+  };
+}
+function recalc() {
+  R = compute();
+  renderLoanOutputs(); renderTimeline(); renderBooster(); renderGoal(); renderHud();
+  if (!laneAnim) resetLanes();
+  save();
+}
+
+/** A snapshot of the "meaningful" results, used to decide when Rocky reacts. */
+function signature() {
+  const principal = R.base.startBalance;
+  return {
+    warn: state.loans.filter(l => !LoanMath.coversInterest(l)).map(l => l.id),
+    heavy: !R.base.never && principal > 0 && R.base.totalInterest > principal * 0.5,
+    planMonths: R.plan.months, saved: monthsSaved(), goal: R.goal.status,
+  };
+}
+let lastSig = null;
+function monthsSaved() {
+  if (R.plan.never) return 0;
+  if (R.base.never) return Infinity;
+  return Math.max(0, R.base.months - R.plan.months);
+}
+
+/** Called when she lets go of a slider / finishes typing. */
+function evaluate(source) {
+  const sig = signature(), prev = lastSig || sig; lastSig = sig;
+  if (source === 'loan') {
+    const added = sig.warn.filter(id => !prev.warn.includes(id));
+    const fixed = prev.warn.filter(id => !sig.warn.includes(id));
+    if (added.length) {
+      const l = state.loans.find(x => x.id === added[0]);
+      return react('bad', 'Leak beat engine!', `Careful: the payment on "${l.name}" doesn't cover its monthly interest, so that balance would never shrink. Double-check the minimum on your statement.`);
+    }
+    if (fixed.length) return react('good', 'Engine beat leak!', 'Now every loan\'s payment covers its interest, so every balance shrinks each month.');
+    if (sig.heavy && !prev.heavy) return react('bad', 'Big leak!', `With minimum payments, interest would add about ${money(R.base.totalInterest)}. That's over half of what you borrowed. The booster tab can shrink it.`);
+    if (isFinite(sig.planMonths) && isFinite(prev.planMonths) && prev.planMonths - sig.planMonths >= 3)
+      return react('good', 'Home sooner!', `That change gets you home about ${duration(prev.planMonths - sig.planMonths)} sooner.`);
+  }
+  if (source === 'strategy') {
+    return react('good', 'Good choice!', state.strategy === 'avalanche'
+      ? 'Highest rate first plugs the biggest leak first. It usually saves the most interest.'
+      : 'Smallest balance first knocks out whole loans quickly. Fewer bills feels great.');
+  }
+  if (source === 'goal') {
+    if (sig.goal === 'unreachable') return react('bad', 'Too fast!', 'That goal is out of reach within the planner\'s limits. I\'ve shown the closest option below.');
+    if (sig.goal === 'ahead') return react('good', 'Already ahead!', 'Good news: your minimum payments already finish before that goal.');
+    if (sig.goal === 'ok') return react('good', 'Goal reachable!', `To finish on time, pay about ${cents(R.goal.total)} a month in total.`);
+  }
+}
+
+/* =========================================================
+   LOANS TAB
+   ========================================================= */
+function renderLoans() {
+  const list = $('#loanList'); list.innerHTML = '';
+  $('#sampleBanner').hidden = !state.sample;
+  if (!state.loans.length) {
+    list.innerHTML = `<div class="card"><h3>No loans yet</h3><p class="muted">Tap “Add a loan” for each loan you have, or load the sample loans to explore.</p></div>`;
+    return;
+  }
+  state.loans.forEach((loan, i) => list.appendChild(loanCard(loan, i)));
+}
+function touched() { if (state.sample) { state.sample = false; $('#sampleBanner').hidden = true; } }
+function loanCard(loan, i) {
+  const el = document.createElement('article');
+  el.className = 'card loan-card'; el.dataset.id = loan.id;
+  el.innerHTML = `<div class="loan-head"><span class="loan-num">#${i + 1}</span>
+      <input class="loan-name" type="text" maxlength="40" aria-label="Loan name">
+      <button class="icon-btn" aria-label="Remove this loan" title="Remove">✕</button></div>
+    <div class="type-row"><div class="seg" role="group" aria-label="Loan type">
+      <button data-type="federal">Federal</button><button data-type="private">Private</button><button data-type="unsure">Not sure</button></div></div>
+    <div class="fields"></div><div class="loan-out"></div>`;
+  const name = el.querySelector('.loan-name'); name.value = loan.name;
+  name.addEventListener('input', () => { loan.name = name.value; touched(); renderTimeline(); renderBooster(); renderGoal(); save(); });
+  el.querySelector('.icon-btn').addEventListener('click', () => {
+    if (!confirm(`Remove “${loan.name || 'this loan'}”?`)) return;
+    state.loans = state.loans.filter(l => l !== loan); touched(); renderLoans(); recalc(); evaluate('loan');
+  });
+  const segBtns = el.querySelectorAll('.seg button');
+  const paintType = () => segBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.type === loan.type)));
+  segBtns.forEach(b => b.addEventListener('click', () => { loan.type = b.dataset.type; paintType(); touched(); renderTimeline(); save(); }));
+  paintType();
+  const fields = el.querySelector('.fields');
+  const add = (key, label, hint, prefix, suffix) => fields.appendChild(makeField({
+    label, hint, prefix, suffix, limits: LIMITS[key], value: loan[key], get: () => loan[key],
+    onInput: v => { loan[key] = v; touched(); recalc(); },
+    onCommit: () => evaluate('loan'),
+  }));
+  add('balance', 'Balance', 'distance left to travel', '$');
+  add('rate', 'Interest rate', 'yearly %, the fuel leak', '', '%');
+  add('minPayment', 'Minimum payment', 'monthly engine thrust', '$');
+  return el;
+}
+function renderLoanOutputs() {
+  state.loans.forEach((loan, i) => {
+    const out = document.querySelector(`.loan-card[data-id="${loan.id}"] .loan-out`);
+    if (!out) return;
+    const leak = LoanMath.monthlyInterest(loan.balance, loan.rate);
+    const r = R.base.loans[i];
+    if (loan.balance <= 0) { out.innerHTML = `<div class="okbox">This loan is paid off. Amaze!</div>`; return; }
+    if (!LoanMath.coversInterest(loan)) {
+      out.innerHTML = `<div class="warnbox">⚠️ <b>Fuel leak beats engine.</b> This month's interest is about <b>${cents(leak)}</b>, but the payment is only <b>${cents(loan.minPayment)}</b>. The balance would never shrink, so this calculation was stopped. Check the minimum payment on your statement or ask your servicer.</div>`;
+      return;
+    }
+    const toPrincipal = loan.minPayment - leak;
+    out.innerHTML = `Monthly leak (interest) ≈ <b>${cents(leak)}</b>, so <b>${cents(toPrincipal)}</b> of the payment shrinks the balance this month. Paid off with minimums: <b>${payoffDate(r.months)}</b> <span class="est">EST.</span>`;
+  });
+}
+
+/* =========================================================
+   TIMELINE TAB
+   ========================================================= */
+function renderTimeline() {
+  const mode = state.tlMode, sim = mode === 'plan' ? R.plan : R.base;
+  $('#tlBase').setAttribute('aria-pressed', String(mode === 'base'));
+  $('#tlPlan').setAttribute('aria-pressed', String(mode === 'plan'));
+  $('#tlNote').textContent = mode === 'plan'
+    ? `Your booster plan: minimums plus ${cents(state.extra)} extra each month, with paid-off payments rolling into the next loan (${state.strategy === 'avalanche' ? 'highest rate first' : 'smallest balance first'}).`
+    : 'Each loan paying just its own minimum payment.';
+  const rows = $('#tlRows'), axis = $('#tlAxis');
+  if (!state.loans.length) { rows.innerHTML = '<p class="muted">Add a loan in the “My loans” tab to see its timeline.</p>'; axis.innerHTML = ''; $('#tlWarn').innerHTML = ''; return; }
+  const finite = sim.loans.map(l => l.months).filter(isFinite);
+  const maxM = Math.max(12, ...finite, isFinite(sim.months) ? sim.months : 0);
+  const stepY = maxM > 240 ? 5 : maxM > 96 ? 2 : 1;
+  let ax = '';
+  for (let y = 0; y * 12 <= maxM; y += stepY) ax += `<span style="left:${(y * 12 / maxM * 100).toFixed(2)}%">${y === 0 ? 'now' : y + 'y'}</span>`;
+  axis.innerHTML = ax;
+  const neverLoans = state.loans.filter((l, i) => sim.loans[i].never);
+  $('#tlWarn').innerHTML = neverLoans.length
+    ? `<div class="warnbox" style="margin-bottom:8px">⚠️ <b>${neverLoans.map(l => esc(l.name)).join(', ')}</b>: the payment doesn't cover the interest, so it never gets home. The calculation stopped safely. Raise the payment to fix it.</div>` : '';
+  const row = (label, tag, r, isTotal) => {
+    const never = r.never;
+    const w = never ? 100 : (r.months / maxM * 100);
+    const pr = r.totalPaid - r.totalInterest, tot = Math.max(1, r.totalPaid);
+    return `<div class="tl-row${isTotal ? ' total' : ''}">
+      <div class="tl-head"><span class="tl-name">${label}</span>${tag ? `<span class="tag">${tag}</span>` : ''}</div>
+      <div class="track" title="${never ? 'Never paid off' : duration(r.months)}"><div class="bar${never ? ' never' : ''}" style="width:${w.toFixed(2)}%"></div></div>
+      <div class="stats">
+        <div class="stat"><span class="k">Payoff date</span><span class="v">${never ? 'Never' : payoffDate(r.months)}</span></div>
+        <div class="stat"><span class="k">Time left</span><span class="v">${duration(r.months)}</span></div>
+        <div class="stat"><span class="k">Total paid</span><span class="v">${never ? '—' : money(r.totalPaid)}</span></div>
+        <div class="stat"><span class="k">Total interest</span><span class="v">${never ? '—' : money(r.totalInterest)}</span></div>
+      </div>
+      ${!never && r.totalPaid > 0 ? `<div class="cost" title="Principal ${money(pr)} · Interest ${money(r.totalInterest)}"><i class="p" style="width:${(pr / tot * 100).toFixed(2)}%"></i><i class="i" style="width:${(r.totalInterest / tot * 100).toFixed(2)}%"></i></div>` : ''}
+    </div>`;
+  };
+  const typeName = { federal: 'Federal', private: 'Private', unsure: 'Type?' };
+  rows.innerHTML = state.loans.map((l, i) => row(esc(l.name || 'Unnamed loan'), typeName[l.type], sim.loans[i], false)).join('')
+    + row('All loans combined', '', { months: sim.months, never: sim.never, totalPaid: sim.totalPaid, totalInterest: sim.totalInterest }, true);
+}
+
+/* =========================================================
+   BOOSTER TAB
+   ========================================================= */
+function renderBooster() {
+  const b = R.base, p = R.plan, saved = monthsSaved();
+  $('#bsMonths').textContent = p.never ? '—' : saved === Infinity ? '∞' : String(saved);
+  $('#bsMonthsS').textContent = p.never ? '' : saved === Infinity ? 'minimums alone never finish' : saved ? duration(saved) + ' sooner' : 'no change yet';
+  $('#bsDate').textContent = payoffDate(p.months);
+  $('#bsDateS').textContent = p.never ? 'payment too small' : 'was ' + payoffDate(b.months);
+  const intSaved = (!b.never && !p.never) ? Math.max(0, b.totalInterest - p.totalInterest) : 0;
+  $('#bsInt').textContent = (!b.never && !p.never) ? money(intSaved) : '—';
+  $('#bsWarn').innerHTML = p.never
+    ? `<div class="warnbox">⚠️ <b>The total payment doesn't beat the interest.</b> Even with the booster, the balance wouldn't shrink, so the calculation stopped safely. Try a bigger booster.</div>`
+    : b.never ? `<div class="warnbox">⚠️ With minimums only, at least one loan never gets paid off (its payment doesn't cover its interest). The booster plan fixes that by sending extra money to it.</div>` : '';
+  const cell = (s, f) => s.never ? '—' : f(s);
+  $('#cmpBody').innerHTML = `
+    <tr><td>Monthly payment</td><td>${cents(b.budget)}</td><td>${cents(p.budget)}</td></tr>
+    <tr><td>Payoff date</td><td>${payoffDate(b.months)}</td><td>${payoffDate(p.months)}</td></tr>
+    <tr><td>Time</td><td>${duration(b.months)}</td><td>${duration(p.months)}</td></tr>
+    <tr><td>Total paid</td><td>${cell(b, s => money(s.totalPaid))}</td><td>${cell(p, s => money(s.totalPaid))}</td></tr>
+    <tr><td>Total interest</td><td>${cell(b, s => money(s.totalInterest))}</td><td>${cell(p, s => money(s.totalInterest))}</td></tr>`;
+  $('#rollNote').textContent = state.loans.length > 1
+    ? (state.extra === 0 && saved > 0
+      ? `Even with $0 extra, rolling each paid-off loan's payment into the next one saves ${duration(saved)}.`
+      : 'The booster plan also rolls each paid-off loan\'s payment into the next loan.')
+    : '';
+  const order = state.loans.map((l, i) => ({ l, i, r: p.loans[i] })).filter(x => x.l.balance > 0)
+    .sort((a, c) => (a.r.months - c.r.months) || (state.strategy === 'snowball' ? a.l.balance - c.l.balance : c.l.rate - a.l.rate));
+  $('#orderList').innerHTML = order.length ? order.map(x => `<li><b>${esc(x.l.name || 'Unnamed loan')}</b>: ${x.l.rate}% · ${money(x.l.balance)}. Paid off <b>${payoffDate(x.r.months)}</b></li>`).join('')
+    : '<li class="muted">No loans with a balance yet.</li>';
+  $$('input[name=strategy]').forEach(r => { r.checked = r.value === state.strategy; });
+  $('#laneBaseSt').textContent = b.never ? 'never arrives' : duration(b.months);
+  $('#lanePlanSt').textContent = p.never ? 'never arrives' : duration(p.months);
+}
+
+/* ---------- the ship race animation ---------- */
+let laneAnim = null;
+function lanes() { return [['#laneBase', R.base], ['#lanePlan', R.plan]].map(([sel, sim]) => ({ el: $(sel), sim })); }
+function placeShip(lane, frac) {
+  const track = lane.el.querySelector('.lane-track'), ship = lane.el.querySelector('.lane-ship');
+  const room = track.clientWidth - 64 - 52;
+  const x = Math.max(-6, Math.min(1, frac)) * room + 6;
+  ship.style.transform = `translateX(${x}px)`;
+  lane.el.querySelector('.trail').style.width = Math.max(0, x + 10) + 'px';
+}
+function remainingAt(sim, m) {
+  if (m <= 0 || !sim.schedule.length) return sim.startBalance;
+  return sim.schedule[Math.min(m, sim.schedule.length) - 1].total;
+}
+function resetLanes() {
+  lanes().forEach(l => { placeShip(l, 0); l.el.classList.remove('arrived', 'drift'); });
+  $('#laneClock').textContent = 'Ready to launch'; $('#lanePop').textContent = '';
+}
+function playLanes(onDone) {
+  if (laneAnim) cancelAnimationFrame(laneAnim.raf);
+  const L = lanes(), start = R.base.startBalance;
+  if (start <= 0) { resetLanes(); return; }
+  const finite = [R.base.months, R.plan.months].filter(isFinite);
+  const span = finite.length ? Math.max(...finite) : 120;
+  const dur = REDUCED.matches ? 0 : Math.min(6500, Math.max(2600, span * 30));
+  L.forEach(l => { l.el.classList.remove('arrived', 'drift'); l.popped = new Set(); });
+  $('#lanePop').textContent = '';
+  const t0 = performance.now();
+  const frame = now => {
+    const k = dur ? Math.min(1, (now - t0) / dur) : 1;
+    const m = Math.round(k * span);
+    L.forEach(l => {
+      placeShip(l, 1 - remainingAt(l.sim, m) / start);
+      if (!l.sim.never && m >= l.sim.months) l.el.classList.add('arrived');
+      if (l.sim.never && k > 0.3) l.el.classList.add('drift');
+      if (l.el.id === 'lanePlan' && dur) {                     // little "paid off" pops along the way
+        l.sim.loans.forEach((r, i) => {
+          if (isFinite(r.months) && r.months > 0 && m >= r.months && !l.popped.has(i) && state.loans.length > 1) {
+            l.popped.add(i);
+            const pop = $('#lanePop');
+            pop.textContent = `✓ ${state.loans[i]?.name || 'Loan'} paid off · ${monthDate(r.months)}`;
+            pop.classList.remove('pop'); void pop.offsetWidth; pop.classList.add('pop');
+          }
+        });
+      }
+    });
+    $('#laneClock').textContent = `Month ${m} · ${monthDate(m)}`;
+    if (k < 1) laneAnim.raf = requestAnimationFrame(frame);
+    else { laneAnim = null; onDone && onDone(); }
+  };
+  laneAnim = { raf: requestAnimationFrame(frame) };
+}
+function boosterReaction() {
+  const s = monthsSaved();
+  if (R.plan.never) return react('bad', 'Never home!', 'Even with the booster, the payments don\'t beat the interest. Try a bigger booster.');
+  if (s > 0 && (!lastBoostSaved || s > lastBoostSaved)) {
+    lastBoostSaved = s;
+    const paid = state.loans.filter(l => l.balance > 0).length;
+    return react('good', s === Infinity ? 'Ship gets home!' : `${s} months saved!`,
+      s === Infinity ? 'Without the booster, a loan never gets paid off. With it, you get home.'
+        : `The booster gets ${paid > 1 ? 'all ' + paid + ' loans' : 'the loan'} home ${duration(s)} sooner and saves about ${money(Math.max(0, R.base.totalInterest - R.plan.totalInterest))} in interest.`);
+  }
+  lastBoostSaved = s;
+  if (!R.base.never && R.base.totalInterest > R.base.startBalance * 0.5 && state.extra === 0)
+    return react('bad', 'Leak too big!', 'Without a booster, interest adds more than half of what you borrowed. Even a small booster helps.');
+}
+let lastBoostSaved = null;
+
+/* =========================================================
+   GOAL TAB
+   ========================================================= */
+function renderGoal() {
+  const g = R.goal, box = $('#goalResult');
+  const y = Math.floor(state.goalMonths / 12), mo = state.goalMonths % 12;
+  if (document.activeElement !== $('#goalYears')) $('#goalYears').value = y;
+  if (document.activeElement !== $('#goalMonthsBox')) $('#goalMonthsBox').value = mo;
+  const advice = `Never pay less than your minimum payments. If you need a lower monthly payment, contact your loan servicer or check <a href="https://studentaid.gov/" target="_blank" rel="noopener">StudentAid.gov</a> to ask about changing your repayment plan.`;
+  let html = `<p class="hud">Your result <span class="est">ESTIMATE</span></p>`;
+  if (g.status === 'empty') {
+    html += `<h2>Nothing to pay off</h2><p class="muted">Add a loan with a balance in “My loans”.</p>`;
+  } else if (g.status === 'ahead') {
+    html += `<h2>You're already ahead of this goal! 🎉</h2>
+      <p>With minimum payments only (${cents(g.mins)}/month), you'd be done in <b>${duration(g.base.months)}</b> (${payoffDate(g.base.months)}). That's sooner than your goal of ${duration(g.target)}.</p>
+      <div class="okbox">${advice}</div>`;
+  } else if (g.status === 'ok') {
+    html += `<div class="result-hero">${cents(g.total)}<span class="small muted"> / month total</span></div>
+      <p>${g.extra > 0 ? `That's <b>${cents(g.extra)} extra</b> on top of your minimum payments (${cents(g.mins)}).` :
+        `No extra needed! Your minimums (${cents(g.mins)}) get there if each paid-off loan's payment rolls into the next one.`}
+      Finish around <b>${payoffDate(g.plan.months)}</b> (${duration(g.plan.months)}).</p>
+      <p class="small muted">Rounding up to the next dollar is fine. It just gets you there a little sooner.</p>
+      <button class="btn amber" id="applyGoal">Use this in the booster simulator →</button>`;
+  } else {
+    html += `<h2>That goal isn't realistic with these limits</h2>
+      <p>Finishing in ${duration(g.target)} would take more than <b>${cents(LIMITS.extra.max)} extra</b> per month, which is the most this planner allows.</p>
+      ${g.plan.never ? `<div class="warnbox">Even ${cents(LIMITS.extra.max)} extra wouldn't beat the interest on these balances. Please talk to your servicer about your options.</div>`
+        : `<div class="okbox"><b>Closest option:</b> pay ${cents(g.total)}/month (${cents(g.extra)} extra) and finish in about <b>${duration(g.plan.months)}</b> (${payoffDate(g.plan.months)}).</div>
+      <button class="btn amber" id="applyGoal" style="margin-top:10px">Use the closest option in the booster →</button>`}`;
+  }
+  box.innerHTML = html;
+  const ap = $('#applyGoal');
+  if (ap) ap.addEventListener('click', () => {
+    state.extra = g.extra; extraField.setValue(state.extra); recalc();
+    showTab('booster'); lastSig = signature();
+    setTimeout(() => playLanes(boosterReaction), 350);
+    say('grace', `Done: the booster is now ${cents(g.extra)} a month. Watch the ships!`);
+  });
+  // month-by-month plan
+  const planSim = g.status === 'ahead' ? g.base : g.plan;
+  const card = $('#goalPlanCard');
+  if (g.status === 'empty' || planSim.never) { card.hidden = true; return; }
+  card.hidden = false;
+  const names = state.loans.map(l => esc(l.name || 'Unnamed loan'));
+  const ph = LoanMath.phases(planSim.schedule);
+  $('#phaseList').innerHTML = ph.map(p => `<div class="phase">
+      <div class="when">${p.from === p.to ? 'Month ' + p.from : `Months ${p.from}–${p.to}`} <span>· ${monthDate(p.from)}${p.from === p.to ? '' : ' → ' + monthDate(p.to)}</span></div>
+      <ul>${p.payments.map((x, i) => x > 0 ? `<li><span>${names[i]}</span><span class="mono">${cents(x)}</span></li>` : '').join('')}
+      <li><span>Total each month</span><span class="mono">${cents(p.total)}</span></li></ul></div>`).join('');
+  monthTableSim = planSim;
+  if ($('#monthDetails').open) renderMonthTable();
+}
+let monthTableSim = null;
+function renderMonthTable() {
+  const sim = monthTableSim; if (!sim) return;
+  const names = state.loans.map(l => esc(l.name || 'Unnamed loan'));
+  $('#monthTableWrap').innerHTML = `<table class="month-table"><thead><tr><th>Month</th>${names.map(n => `<th>${n}</th>`).join('')}<th>Total</th><th>Left to pay</th></tr></thead><tbody>
+    ${sim.schedule.map(r => `<tr><td>${r.month} · ${monthDate(r.month)}</td>${r.payments.map(x => `<td>${x > 0 ? cents(x) : '—'}</td>`).join('')}<td><b>${cents(r.paid)}</b></td><td>${money(r.total)}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+/* =========================================================
+   CHECKLIST TAB
+   ========================================================= */
+const CHECKS = [
+  ['find', 'Find every loan and whether it is federal or private',
+    'Federal loans show up when you log in to <a href="https://studentaid.gov/" target="_blank" rel="noopener">StudentAid.gov</a>. Private loans won\'t be there, so check lender statements or your free credit report at <a href="https://www.annualcreditreport.com/" target="_blank" rel="noopener">AnnualCreditReport.com</a>.'],
+  ['confirm', 'Confirm servicer, balance, rate, and due date',
+    'Your servicer is the company that sends your bills. Write down each loan\'s numbers, then update the “My loans” tab.'],
+  ['studentaid', 'Log in to StudentAid.gov and review current repayment options',
+    'Options and rules change over time, so check the official site instead of old advice. The <a href="https://studentaid.gov/loan-simulator/" target="_blank" rel="noopener">Loan Simulator</a> on StudentAid.gov compares plans.'],
+  ['autopay', 'Set up autopay if it makes sense',
+    'Autopay means you never miss a due date, and some servicers offer a small rate discount for it. Only use it if the money will reliably be in your account.'],
+  ['order', 'Choose a payoff order',
+    'Highest interest first usually saves the most. Smallest balance first gives quicker wins. Pick one in the Booster tab.'],
+  ['apply', 'Ask the servicer to apply extra payments to the chosen loan',
+    'Otherwise extra money might be split across loans or count as paying future bills early. Ask them to put extra toward the principal of your target loan.'],
+  ['review', 'Review the plan every few months',
+    'Rates, income, and goals change. Come back, update your numbers, and adjust the booster.'],
+];
+function renderChecklist() {
+  const ul = $('#checkList');
+  ul.innerHTML = CHECKS.map(([id, label, tip]) => `<li class="check${state.checklist[id] ? ' done' : ''}" data-id="${id}">
+    <input type="checkbox" id="chk-${id}" ${state.checklist[id] ? 'checked' : ''}>
+    <div><label for="chk-${id}">${label}</label><p class="tip">${tip}</p></div></li>`).join('');
+  ul.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
+    const id = cb.closest('.check').dataset.id;
+    state.checklist[id] = cb.checked; cb.closest('.check').classList.toggle('done', cb.checked);
+    updateChecklistProgress(); save();
+    if (cb.checked) {
+      const n = CHECKS.filter(c => state.checklist[c[0]]).length;
+      confetti(n === CHECKS.length ? 120 : 30);
+      react('good', n === CHECKS.length ? 'Mission ready!' : 'Check done!', n === CHECKS.length
+        ? 'Every step is done. You have a real plan, and I\'m so proud of you!'
+        : `Nice work, that's ${n} of ${CHECKS.length}. One step at a time.`);
+    }
+  }));
+  updateChecklistProgress();
+}
+function updateChecklistProgress() {
+  const n = CHECKS.filter(c => state.checklist[c[0]]).length;
+  $('#chkCount').textContent = `${n} of ${CHECKS.length} complete`;
+  $('#chkBar').style.width = (n / CHECKS.length * 100) + '%';
+  $('#missionDone').classList.toggle('show', n === CHECKS.length);
+}
+
+/* =========================================================
+   TRAINING LEVELS
+   ========================================================= */
+const LEVELS = [
+  { title: 'Principal', sub: 'The distance home', steps: [
+    { who: 'grace', vis: 'distance', text: 'Welcome aboard! Let\'s turn your student loans into a mission. Each loan is a trip home, and home means paid off.' },
+    { who: 'grace', vis: 'distance', text: 'The amount you still owe is called the principal, or balance. Think of it as the distance left to travel.',
+      term: ['Principal', 'The money you borrowed and still owe, not counting interest.'] },
+    { who: 'rocky', vis: 'distance', text: 'Distance. Big distance. We fly, we fly!' },
+    { who: 'grace', vis: 'closer', text: 'Every dollar of principal you pay off moves the ship one dollar closer to home.',
+      term: ['Balance', 'What you owe right now. On this ship, it\'s the distance left.'] },
+    { who: 'rocky', vis: 'closer', text: 'Small number good. Zero number best. Best best!' },
+  ] },
+  { title: 'Interest', sub: 'The fuel leak', steps: [
+    { who: 'grace', vis: 'leak', text: 'Interest is the price of borrowing money. Here, it\'s a fuel leak that pulls the ship backward a little every month.',
+      term: ['Interest', 'Money the lender charges for letting you borrow. It gets added on top of your balance.'] },
+    { who: 'grace', vis: 'leak', text: 'Your interest rate is yearly. About 1/12 of it gets added each month, so $10,000 at 6% leaks about $50 a month.',
+      term: ['Interest rate (APR)', 'A yearly percentage. Divide it by 12 to estimate the monthly leak.'] },
+    { who: 'rocky', vis: 'leak', react: 'bad', text: 'Leak pulls ship backward. Bad bad bad!' },
+    { who: 'grace', vis: 'leak-small', text: 'Here\'s the good news: the leak depends on the distance left. As the balance shrinks, the leak shrinks too.' },
+    { who: 'rocky', vis: 'leak-small', text: 'Small distance, small leak. Good, good.' },
+  ] },
+  { title: 'Minimum payment', sub: 'Engine thrust', steps: [
+    { who: 'grace', vis: 'thrust', text: 'Your monthly payment is engine thrust. It covers this month\'s leak first. Whatever is left pushes the ship forward by shrinking the principal.',
+      term: ['Monthly payment', 'What you pay each month. Interest gets paid first, then the rest lowers your balance.'] },
+    { who: 'grace', vis: 'thrust', text: 'The minimum payment is the smallest thrust your servicer asks for. Always pay at least that much to keep the loan in good standing.',
+      term: ['Minimum payment', 'The amount due each month. Paying less can mean late fees and credit damage.'] },
+    { who: 'rocky', vis: 'thrust', text: 'Thrust must beat leak. Must, must!' },
+    { who: 'grace', vis: 'try', text: 'Try it below. This ship owes $10,000 at 6%, so it leaks about $50 a month. Slide the thrust and watch what happens.' },
+    { who: 'grace', vis: 'try', text: 'If the thrust is smaller than the leak, the ship never gets home. If that ever happens with your real loans, you\'ll see a warning.' },
+  ] },
+  { title: 'Extra payments', sub: 'The booster', steps: [
+    { who: 'grace', vis: 'booster', text: 'Any money you pay above the minimum is a booster. It goes straight to the principal, so the distance drops faster.',
+      term: ['Extra payment', 'Money paid on top of the minimum. Ask your servicer to apply it to the principal.'] },
+    { who: 'grace', vis: 'booster', text: 'A smaller balance means a smaller leak next month, so more of your regular thrust pushes forward. That\'s why small boosters add up.' },
+    { who: 'rocky', vis: 'booster', react: 'good', text: 'Booster! Home sooner. Amaze amaze amaze!' },
+    { who: 'grace', vis: 'order', text: 'With several loans, you choose where the booster goes first. Highest interest rate first usually saves the most money. Smallest balance first gives you quick wins.',
+      term: ['Payoff order', 'Highest rate first is often called the “avalanche.” Smallest balance first is the “snowball.”'] },
+    { who: 'grace', vis: 'order', text: 'When a loan is paid off, its payment rolls into the next loan. Your booster grows without you paying more each month.' },
+    { who: 'rocky', vis: 'order', text: 'Payment roll, roll, roll. Faster faster!' },
+  ] },
+  { title: 'Know your loans', sub: 'Federal or private', steps: [
+    { who: 'grace', vis: 'fedpriv', text: 'Federal loans come from the U.S. Department of Education. Log in at StudentAid.gov to see every federal loan and its servicer.',
+      term: ['Servicer', 'The company that sends your bills and takes your payments.'] },
+    { who: 'grace', vis: 'fedpriv', text: 'Private loans come from banks, credit unions, or other lenders. They don\'t appear on StudentAid.gov, so check your lender\'s statements or your credit report.' },
+    { who: 'grace', vis: 'fedpriv', text: 'Repayment plan options change over time. Instead of relying on old advice, check StudentAid.gov or ask your servicer what\'s available right now.' },
+    { who: 'rocky', vis: 'fedpriv', text: 'Ask servicer. Ask, ask. Smart smart.' },
+    { who: 'grace', vis: 'ready', text: 'You\'re ready! Open “My loans” and enter your real loans. Everything stays on this device.' },
+  ] },
+];
+let tryField = null, tryThrust = 30, lastTryOk = null;
+function renderLevelPicker() {
+  $('#levelPicker').innerHTML = LEVELS.map((L, i) => `<button class="lvl${i === state.level ? ' current' : ''}${state.levelsDone[i] ? ' done' : ''}" data-l="${i}">
+    <span class="t">${i + 1}. ${L.title}</span><span class="s">${L.sub}</span></button>`).join('');
+  $$('.lvl').forEach(b => b.addEventListener('click', () => { state.level = +b.dataset.l; state.step = 0; renderLesson(true); save(); }));
+}
+function renderLesson(speak) {
+  const L = LEVELS[state.level];
+  state.step = Math.min(state.step, L.steps.length - 1);
+  const st = L.steps[state.step];
+  renderLevelPicker();
+  $('#lvlHud').textContent = `Level ${state.level + 1} of ${LEVELS.length} · step ${state.step + 1} of ${L.steps.length}`;
+  $('#lvlTitle').textContent = `${L.title}: ${L.sub}`;
+  const mv = $('#mvis'); mv.dataset.vis = st.vis; mv.classList.remove('drifting', 'fwd');
+  const dist = { distance: '$10,000', closer: '$4,500', 'leak-small': '$4,500', leak: '$10,000', thrust: '$10,000', try: '$10,000', booster: '$3,200', order: '$3,200' }[st.vis];
+  $('#vdist').innerHTML = dist ? `Distance left: <b>${dist}</b>` : '';
+  $('#leakLbl').textContent = st.vis === 'leak-small' ? 'smaller leak: about $23/month' : 'fuel leak (interest): about $50/month';
+  const term = $('#termBox');
+  if (st.term) { term.hidden = false; term.innerHTML = `<b>${st.term[0]}</b>: ${st.term[1]}`; } else term.hidden = true;
+  const extra = $('#lvlExtra'); extra.innerHTML = '';
+  if (st.vis === 'try') {
+    tryField = makeField({ label: 'Engine thrust (monthly payment)', hint: 'loan: $10,000 at 6%', prefix: '$', limits: { min: 0, max: 300, step: 1, dp: 2 },
+      value: tryThrust, get: () => tryThrust, onInput: v => { tryThrust = v; updateTry(); }, onCommit: () => {
+        const ok = tryThrust > LoanMath.monthlyInterest(10000, 6);
+        if (ok !== lastTryOk || ok) react(ok ? 'good' : 'bad', ok ? 'Ship moves!' : 'Ship stuck!');
+        lastTryOk = ok;
+      } });
+    extra.appendChild(tryField);
+    const out = document.createElement('div'); out.className = 'try-out'; out.id = 'tryOut'; extra.appendChild(out);
+    updateTry();
+  } else if (st.vis === 'fedpriv') {
+    extra.innerHTML = `<div class="fp"><div><b>🏛️ Federal</b><p class="small muted">From the U.S. Department of Education. Listed at <a href="https://studentaid.gov/" target="_blank" rel="noopener">StudentAid.gov</a>. Repayment options are set by federal rules, which change over time.</p></div>
+      <div><b>🏦 Private</b><p class="small muted">From a bank, credit union, or other lender. Not on StudentAid.gov. Options depend on your lender and your contract.</p></div></div>`;
+  } else if (st.vis === 'order') {
+    extra.innerHTML = `<div class="ord"><div class="target"><span>Private loan · 9.25%</span><span>🚀 booster goes here first</span></div><div><span>Grad PLUS · 8.05%</span><span>next</span></div><div><span>Unsubsidized · 5.50%</span><span>then this</span></div></div>`;
+  } else if (st.vis === 'ready') {
+    extra.innerHTML = `<button class="btn" id="goLoans" style="margin-top:12px">Go to my loans →</button>`;
+    $('#goLoans').addEventListener('click', () => showTab('loans'));
+  }
+  // comms panel: dialogue + navigation
+  $('#commsCtrl').hidden = false;
+  $('#stepDots').innerHTML = L.steps.map((_, i) => `<i class="${i <= state.step ? 'on' : ''}"></i>`).join('');
+  $('#backBtn').disabled = state.level === 0 && state.step === 0;
+  const lastStep = state.step === L.steps.length - 1;
+  $('#nextBtn').textContent = lastStep ? (state.level === LEVELS.length - 1 ? 'Finish training ✓' : 'Next level →') : 'Next';
+  if (speak) { say(st.who, st.text); if (st.react) setTimeout(() => react(st.react), 350); }
+}
+function updateTry() {
+  const leak = LoanMath.monthlyInterest(10000, 6), net = tryThrust - leak, mv = $('#mvis');
+  const sim = LoanMath.simulate([{ balance: 10000, rate: 6, minPayment: tryThrust }], { rollover: false });
+  mv.classList.toggle('drifting', net <= 0); mv.classList.toggle('fwd', net > 0);
+  const out = $('#tryOut'); if (!out) return;
+  out.innerHTML = `<div><div class="k">Leak</div><div class="v" style="color:var(--red)">−${cents(leak)}</div></div>
+    <div><div class="k">Thrust</div><div class="v" style="color:var(--cyan)">+${cents(tryThrust)}</div></div>
+    <div><div class="k">Home in</div><div class="v" style="color:${sim.never ? 'var(--red)' : 'var(--lcd)'}">${sim.never ? 'Never' : duration(sim.months)}</div></div>`;
+}
+function nextStep() {
+  const L = LEVELS[state.level];
+  if (state.step < L.steps.length - 1) { state.step++; }
+  else {
+    const first = !state.levelsDone[state.level];
+    state.levelsDone[state.level] = true;
+    if (first) { confetti(40); react('good', 'Level done!'); }
+    if (state.level < LEVELS.length - 1) { state.level++; state.step = 0; }
+    else { renderLesson(false); say('grace', 'Training complete! Head to “My loans” whenever you\'re ready. You\'ve got this.'); save(); return; }
+  }
+  renderLesson(true); save();
+}
+function prevStep() {
+  if (state.step > 0) state.step--;
+  else if (state.level > 0) { state.level--; state.step = LEVELS[state.level].steps.length - 1; }
+  renderLesson(true); save();
+}
+
+/* =========================================================
+   TABS, HUD, RESET, START-UP
+   ========================================================= */
+const TAB_LINES = {
+  loans: 'This is your fleet of loans. Match each one to your servicer\'s numbers: balance, interest rate, and minimum payment. The sliders get you close and the boxes take exact amounts.',
+  timeline: 'Each bar is one loan\'s trip home. Longer bars take more months. The last row adds all your loans together.',
+  booster: 'Add a booster: any extra amount on top of your minimums. Let go of the slider and watch both ships race home.',
+  goal: 'Pick when you\'d like to be done, and I\'ll work out the total monthly payment and how to split it across your loans.',
+  checklist: 'These real-world steps turn the plan into action. Check them off as you go. Rocky loves this part.',
+};
+function showTab(tab) {
+  state.tab = tab;
+  $$('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+  if (tab === 'learn') renderLesson(true);
+  else { $('#commsCtrl').hidden = true; say('grace', TAB_LINES[tab]); }
+  if (tab === 'booster') requestAnimationFrame(() => { if (!laneAnim) resetLanes(); });
+  const active = document.querySelector('.tab[aria-selected="true"]');
+  active && active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (window.innerWidth < 940 && window.scrollY > $('.tabs').offsetTop) window.scrollTo({ top: $('.tabs').offsetTop - 4, behavior: REDUCED.matches ? 'auto' : 'smooth' });
+  save();
+}
+function renderHud() {
+  $('#hudBal').textContent = money(R.base.startBalance);
+  $('#hudDate').textContent = R.base.startBalance > 0 ? payoffDate(R.plan.months) : '—';
+}
+
+let extraField, goalField;
+function init() {
+  buildScene();
+  // images missing (e.g. only index.html was shared)? show a friendly note instead of a broken icon
+  [['#grace', 'Grace (grace.png missing)'], ['#rocky', 'Rocky (rocky.png missing)']].forEach(([sel, msg]) => {
+    const img = $(sel);
+    img.addEventListener('error', () => { const n = document.createElement('span'); n.className = 'img-missing'; n.textContent = msg;
+      n.style.cssText = sel === '#grace' ? 'left:8%;bottom:10%' : 'right:6%;bottom:10%'; $('#stage').appendChild(n); img.style.visibility = 'hidden'; });
+  });
+  $$('.lane-ship').forEach(s => s.innerHTML = ROCKET);
+  $$('.lane-home').forEach(s => s.innerHTML = PLANET);
+  $('#vship').innerHTML = ROCKET; $('#vhome').innerHTML = PLANET;
+  $('#leakDrops').innerHTML = Array.from({ length: 6 }, (_, i) => `<i style="--from:${8 + (i % 3) * 3}%;animation-delay:${(i * 0.23).toFixed(2)}s;top:${-10 + (i % 3) * 7}px"></i>`).join('');
+
+  extraField = makeField({ label: 'Extra each month (booster)', hint: 'on top of all minimums', prefix: '$', limits: LIMITS.extra,
+    value: state.extra, get: () => state.extra,
+    onInput: v => { state.extra = v; if (laneAnim) { cancelAnimationFrame(laneAnim.raf); laneAnim = null; } recalc(); },
+    onCommit: () => { lastSig = signature(); playLanes(boosterReaction); } });
+  $('#extraField').appendChild(extraField);
+
+  goalField = makeField({ label: 'Goal length', hint: 'in months: 12 = 1 year, 60 = 5 years', suffix: 'mo', limits: LIMITS.goal,
+    value: state.goalMonths, get: () => state.goalMonths,
+    onInput: v => { state.goalMonths = Math.round(v); recalc(); }, onCommit: () => evaluate('goal') });
+  $('#goalField').appendChild(goalField);
+  const goalFromBoxes = commit => {
+    const y = Math.max(0, Math.min(30, Math.round(Number($('#goalYears').value) || 0)));
+    const m = Math.max(0, Math.min(11, Math.round(Number($('#goalMonthsBox').value) || 0)));
+    state.goalMonths = Math.max(1, Math.min(360, y * 12 + m)); goalField.setValue(state.goalMonths); recalc();
+    if (commit) { $('#goalYears').value = Math.floor(state.goalMonths / 12); $('#goalMonthsBox').value = state.goalMonths % 12; evaluate('goal'); }
+  };
+  ['#goalYears', '#goalMonthsBox'].forEach(s => { $(s).addEventListener('input', () => goalFromBoxes(false)); $(s).addEventListener('change', () => goalFromBoxes(true)); });
+
+  $$('input[name=strategy]').forEach(r => r.addEventListener('change', () => {
+    state.strategy = r.value; recalc(); evaluate('strategy'); playLanes();
+  }));
+  $('#launchBtn').addEventListener('click', () => playLanes(boosterReaction));
+  $('#tlBase').addEventListener('click', () => { state.tlMode = 'base'; renderTimeline(); save(); });
+  $('#tlPlan').addEventListener('click', () => { state.tlMode = 'plan'; renderTimeline(); save(); });
+  $('#monthDetails').addEventListener('toggle', () => { if ($('#monthDetails').open) renderMonthTable(); });
+
+  $('#addLoan').addEventListener('click', () => {
+    const n = state.loans.length + 1;
+    const loan = { id: newId(), name: 'Loan ' + n, type: 'unsure', balance: 10000, rate: 5.5, minPayment: centsUp(LoanMath.amortizedPayment(10000, 5.5, 120)) };
+    state.loans.push(loan); touched(); renderLoans(); recalc(); lastSig = signature();
+    const card = document.querySelector(`.loan-card[data-id="${loan.id}"]`);
+    card.scrollIntoView({ behavior: REDUCED.matches ? 'auto' : 'smooth', block: 'center' });
+    const nm = card.querySelector('.loan-name'); nm.focus({ preventScroll: true }); nm.select();
+    say('grace', 'New loan added. Give it a name you\'ll recognize, then set its balance, rate, and minimum payment.');
+  });
+  $('#loadSample').addEventListener('click', () => {
+    if (state.loans.length && !state.sample && !confirm('Replace your current loans with the sample loans?')) return;
+    state.loans = sampleLoans(); state.sample = true; renderLoans(); recalc(); lastSig = signature();
+  });
+  $('#resetBtn').addEventListener('click', () => {
+    if (!confirm('Erase everything saved on this device (loans, checklist, and progress) and start over?')) return;
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    clearTimeout(saveTimer); state = defaultState();
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    location.reload();
+  });
+  $('#nextBtn').addEventListener('click', nextStep);
+  $('#backBtn').addEventListener('click', prevStep);
+  $$('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // mini Rocky appears only when the ship is scrolled out of view
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { stageVisible = es[0].intersectionRatio > 0.35; }, { threshold: [0, 0.35, 1] }).observe($('#stage'));
+  window.addEventListener('resize', () => { if (!laneAnim) resetLanes(); });
+
+  renderLoans(); renderChecklist(); recalc(); lastSig = signature(); lastBoostSaved = monthsSaved();
+  showTab(state.tab);
+
+  // accuracy self-check in the footer
+  const tests = runSelfTests();
+  $('#testList').innerHTML = tests.map(t => `<li class="${t.pass ? 'pass' : 'fail'}">${t.pass ? '✓' : '✗'} ${esc(t.name)} <span class="muted">(${esc(t.detail)})</span></li>`).join('');
+  window.__selfTests = tests;
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
