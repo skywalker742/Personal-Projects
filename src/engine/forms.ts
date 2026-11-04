@@ -67,6 +67,16 @@ export function resolveForms(units: SoundUnit[], maxLesson = Infinity): RuleNote
       why = prevU ? prevU.sym : "";
     }
     let form = pair[0];
+    // After an upstroke (t, d) with no curve to match, s turns away from it (to say, boats):
+    // the clockwise s would curl back over the upstroke.
+    if (!sense && prevU?.form && u.sym !== "th") {
+      const pf = getForm(prevU.form);
+      const a = pf.angle ?? 0;
+      if (pf.family === "straight" && a > 10 && a < 80) {
+        sense = 1;
+        why = prevU.sym;
+      }
+    }
     if (sense) {
       // pair[0] is the clockwise form, pair[1] the counter-clockwise one
       form = sense < 0 ? pair[0] : pair[1];
@@ -76,7 +86,10 @@ export function resolveForms(units: SoundUnit[], maxLesson = Infinity): RuleNote
     if (sense) {
       notes.push({
         rule,
-        text: `${u.sym} written ${sense < 0 ? "clockwise" : "counter-clockwise"} (${form}) to match the ${why} curve.`,
+        text:
+          curveSense(nextU, formOf) || curveSense(prevU, formOf)
+            ? `${u.sym} written ${sense < 0 ? "clockwise" : "counter-clockwise"} (${form}) to match the ${why} curve.`
+            : `${u.sym} written counter-clockwise (${form}) so it turns away from the ${why} upstroke.`,
         unit: i,
       });
     }

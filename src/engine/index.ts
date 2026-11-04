@@ -206,8 +206,10 @@ export class GreggEngine {
       if (run[0] === "to" && run.length > 1 && max >= 5) {
         const nextTok = toks[k + 1] as { text: string };
         const next = this.unitsFor(nextTok.text, opts);
-        resolveForms(next.units, max);
-        const firstGeo = next.units.find((u) => u.sym !== "h" && u.sym !== "ing" && u.sym !== "dot");
+        // Test the first stroke on a resolved copy; the real forms are chosen again with the t in front.
+        const probe = next.units.map((u) => ({ ...u }));
+        resolveForms(probe, max);
+        const firstGeo = probe.find((u) => u.sym !== "h" && u.sym !== "ing" && u.sym !== "dot");
         if (firstGeo && isDownstroke(getForm(firstGeo.form ?? firstGeo.sym))) {
           const units: SoundUnit[] = [
             { sym: "t", phonemes: [], letters: [0, 2], rule: "to-phrase" },

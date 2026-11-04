@@ -23,8 +23,13 @@ const mod360 = (a: number) => ((a % 360) + 360) % 360;
 
 /** Tunable joining constants (degrees / line units). */
 export const JOIN = {
-  /** Head-on entry/exit angle for a circle on a lone straight stroke. */
-  straightEntry: 80,
+  /** Circle on a lone straight stroke (knee, my, aid): entered head-on, centre ahead of the stroke. */
+  straightEntry: -80,
+  /**
+   * Circle between two straight strokes (man, made, meet): the strokes meet the circle at this
+   * angle instead of just touching it, so the circle sits on the joint (manual p. 6: man, made).
+   */
+  straightDip: 38,
   /** A circle must turn at least this much; otherwise it goes round once more. */
   minCircleTurn: 190,
   /** Turning used for a circle with only one neighbour. */
@@ -35,16 +40,32 @@ export const JOIN = {
   hDotGap: 0.09,
   /** Offset of the -ing dot after the last stroke. */
   ingGap: 0.1,
-  /** Entry/exit angle for a circle joined to a tiny curve (s, th, x), so the curve stays visible. */
-  tinyCurveEntry: 50,
-  /** Exit angle of a straight stroke leaving a circle that follows a tiny curve. */
-  tinyCurveExit: 60,
+  /** Circle joined to a tiny curve (s, th, x): entered at an angle so the curve stays visible. */
+  tinyCurveEntry: -55,
+  /** A straight stroke leaving a circle that follows a tiny curve leaves from the circle's side. */
+  tinyCurveExit: -60,
   /** Strokes shorter than this count as "tiny". */
   tinySize: 0.25,
+  /** Reverse curves (fail, care, gale): the first curve meets the circle at this angle. */
+  reverseEntry: -30,
   /** Curves meeting curves are joined with a small rounding arc (radius = this × the shorter stroke). */
   connectFactor: 0.22,
   /** Largest bend that is rounded off between two curves. */
   connectMaxBend: 150,
+  /**
+   * Smallest visible angle between a stroke and the one before it. A stroke that would double back
+   * along the previous one (to be, to pay) is turned away until the angle is at least this.
+   */
+  minJoinAngle: 22,
+  /** Side o hook: it leaves the previous stroke this many degrees away from doubling back. */
+  sideHookOffset: 50,
+  /** ...but never turns more than this (it would become a loop); then it is a short dip of sideHookDip. */
+  sideHookMaxTurn: 200,
+  sideHookDip: 75,
+  /** A circle next to a straight stroke goes at least this far round, so it reads as a closed circle (fine, fame). */
+  minCircleTurnStraight: 290,
+  /** Long i: depth of the dent as a fraction of the radius. */
+  dentDepth: 0.6,
   /** Samples per stroke. */
   samples: 40,
 };
@@ -107,11 +128,45 @@ export function shapeOf(form: StrokeForm): Shape {
   return shape;
 }
 
+/** A curve given by its start heading and total turn (used for hooks that adapt to their neighbours). */
+function headingShape(entry: number, turn: number, size: number, flat: number, skew: number): Shape {
+  const N = JOIN.samples;
+  const w: number[] = [];
+  for (let k = 0; k < N; k++) {
+    const u = (k + 0.5) / N;
+    w.push(Math.max(0, ((1 - flat) + flat * 6 * u * (1 - u)) * (1 + skew * (2 * u - 1))));
+  }
+  const total = w.reduce((a, b) => a + b, 0);
+  const pts: Point[] = [{ x: 0, y: 0 }];
+  let h = entry;
+  let x = 0;
+  let y = 0;
+  for (let k = 0; k < N; k++) {
+    const dh = (turn * w[k]) / total;
+    const mid = h + dh / 2;
+    x += Math.cos(mid * DEG) / N;
+    y += Math.sin(mid * DEG) / N;
+    h += dh;
+    pts.push({ x, y });
+  }
+  const sc = size / Math.hypot(x, y);
+  return { pts: pts.map((p) => ({ x: p.x * sc, y: p.y * sc })), entry, exit: entry + turn };
+}
+
+function rotateShape(sh: Shape, deg: number): Shape {
+  const c = Math.cos(deg * DEG);
+  const s = Math.sin(deg * DEG);
+  return { pts: sh.pts.map((p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c })), entry: sh.entry + deg, exit: sh.exit + deg };
+}
+
 export function clearShapeCache() {
   shapeCache.clear();
 }
 
-/** Constant-curvature loop starting at p with heading h0, turning `amount` degrees in direction `sense`. */
+/**
+ * Constant-curvature loop starting at p with heading h0, turning `amount` degrees in direction `sense`.
+ * A broken circle (long i) gets a V-shaped dent pointing to the centre, half-way round (opposite the joint).
+ */
 function circleArc(p: Point, h0: number, sense: number, amount: number, r: number, broken: boolean): Point[] {
   const steps = Math.max(12, Math.round(amount / 8));
   const pts: Point[] = [{ ...p }];
@@ -120,11 +175,24 @@ function circleArc(p: Point, h0: number, sense: number, amount: number, r: numbe
   let x = p.x;
   let y = p.y;
   const ds = len / steps;
+  const dentAt = Math.round(steps * Math.min(0.5, 180 / amount));
   for (let k = 0; k < steps; k++) {
-    let dh = (sense * amount) / steps;
-    // Broken circle (long i): a small inward dent near the start.
-    if (broken && k >= 1 && k < 4) dh = -sense * (amount / steps) * 1.6;
-    if (broken && k >= 4 && k < 9) dh = sense * (amount / steps) * 1.95;
+    const dh = (sense * amount) / steps;
+    if (broken && k === dentAt) {
+      // inward V: turn toward the centre, go in, come back out, resume the circle
+      const d = JOIN.dentDepth * r;
+      const inward = h + sense * 90;
+      const ix = x + Math.cos(inward * DEG) * d;
+      const iy = y + Math.sin(inward * DEG) * d;
+      pts.push({ x: ix, y: iy });
+      // come back out a little further along the circle
+      const along = h + dh;
+      x += Math.cos(along * DEG) * ds * 1.2;
+      y += Math.sin(along * DEG) * ds * 1.2;
+      h += dh;
+      pts.push({ x, y });
+      continue;
+    }
     const mid = h + dh / 2;
     x += Math.cos(mid * DEG) * ds;
     y += Math.sin(mid * DEG) * ds;
@@ -147,10 +215,16 @@ function kindOf(f: StrokeForm | undefined): Kind {
   return f.family as Kind;
 }
 
+/**
+ * How a circle joins its neighbours. Angles use one convention on both sides:
+ *   entry heading = previous exit + sense × dipIn,   exit heading = next entry − sense × dipOut.
+ * 0 = tangent (smooth). Positive = the stroke meets the circle at an angle with the circle
+ * sitting on the joint (man). Negative = head-on, the circle lies ahead of the stroke (knee).
+ */
 interface CircleChoice {
   sense: number;
-  betaIn: number;
-  betaOut: number;
+  dipIn: number;
+  dipOut: number;
   rule: string;
   text: string;
 }
@@ -161,40 +235,61 @@ function chooseCircle(prev: StrokeForm | undefined, prevExit: number, next: Stro
   const curveLike = (k: Kind) => k === "curve" || k === "hook";
   const ps = prev ? senseOf(prev) : 0;
   const ns = next ? senseOf(next) : 0;
-  const se = JOIN.straightEntry;
   const tiny = (f: StrokeForm | undefined) => !!f && f.family === "curve" && (f.size ?? 1) < JOIN.tinySize;
   const tIn = tiny(prev) ? JOIN.tinyCurveEntry : 0;
   const tOut = tiny(next) ? JOIN.tinyCurveEntry : 0;
 
   if (curveLike(pk) && curveLike(nk)) {
-    if (ps === ns) return { sense: ps, betaIn: tIn, betaOut: tOut, rule: "circle-inside-curve", text: "Circle written inside the curves." };
-    return { sense: ns, betaIn: tIn, betaOut: tOut, rule: "circle-reverse-curves", text: "Circle between reverse curves: on the back of the first curve." };
+    if (ps === ns) return { sense: ps, dipIn: tIn, dipOut: tOut, rule: "circle-inside-curve", text: "Circle written inside the curves." };
+    // Reverse curves (manual pp. 3–5: fail, fare, care, gale): the circle turns with the second curve,
+    // i.e. it sits on the back of the first curve and inside the second. The first curve runs into the
+    // circle at an angle; the second leaves it smoothly.
+    return {
+      sense: ns,
+      dipIn: tIn || JOIN.reverseEntry,
+      dipOut: tOut,
+      rule: "circle-reverse-curves",
+      text: "Circle between reverse curves: on the back of the first curve, inside the second.",
+    };
   }
   if (curveLike(pk)) {
     // After a tiny curve (s), a straight stroke leaves from the side of the circle so the s stays visible.
-    return { sense: ps, betaIn: tIn, betaOut: tIn && nk === "straight" ? JOIN.tinyCurveExit : 0, rule: "circle-inside-curve", text: `Circle written inside the ${prev!.symbol} curve.` };
+    return {
+      sense: ps,
+      dipIn: tIn,
+      dipOut: tIn && nk === "straight" ? JOIN.tinyCurveExit : 0,
+      rule: "circle-inside-curve",
+      text: `Circle written inside the ${prev!.symbol} curve.`,
+    };
   }
   if (curveLike(nk)) {
-    return { sense: ns, betaIn: 0, betaOut: tOut, rule: "circle-inside-curve", text: `Circle written inside the ${next!.symbol} curve.` };
+    return {
+      sense: ns,
+      dipIn: pk === "straight" ? (tOut ? 0 : JOIN.straightDip) : 0,
+      dipOut: tOut,
+      rule: "circle-inside-curve",
+      text: `Circle written inside the ${next!.symbol} curve.`,
+    };
   }
+  const dip = JOIN.straightDip;
   if (pk === "straight" && nk === "straight") {
     const bend = norm180(nextEntry - prevExit);
     if (Math.abs(bend) > JOIN.angleThreshold) {
-      return { sense: bend > 0 ? -1 : 1, betaIn: 0, betaOut: 0, rule: "circle-outside-angle", text: "Circle written outside the angle." };
+      return { sense: bend > 0 ? -1 : 1, dipIn: dip, dipOut: dip, rule: "circle-outside-angle", text: "Circle written outside the angle." };
     }
-    return { sense: -1, betaIn: 0, betaOut: 0, rule: "circle-straight", text: "Circle between strokes in the same direction: clockwise." };
+    return { sense: -1, dipIn: dip, dipOut: dip, rule: "circle-straight", text: "Circle between strokes in the same direction: clockwise." };
   }
   if (pk === "straight" || nk === "straight") {
     return {
       sense: -1,
-      betaIn: pk === "straight" ? se : 0,
-      betaOut: nk === "straight" ? se : 0,
+      dipIn: pk === "straight" ? JOIN.straightEntry : 0,
+      dipOut: nk === "straight" ? JOIN.straightEntry : 0,
       rule: "circle-straight",
       text: "Circle on a straight stroke: clockwise.",
     };
   }
   // circle next to a circle, or alone
-  return { sense: 1, betaIn: 0, betaOut: 0, rule: "circle-straight", text: "Circle written alone." };
+  return { sense: 1, dipIn: 0, dipOut: 0, rule: "circle-straight", text: "Circle written alone." };
 }
 
 export interface LayoutResult {
@@ -226,15 +321,17 @@ export function layoutUnits(units: SoundUnit[]): LayoutResult {
       let h0: number;
       let amount: number;
       if (pf) {
-        h0 = prevExit - ch.sense * ch.betaIn;
+        h0 = prevExit + ch.sense * ch.dipIn;
         if (nf) {
-          const h1 = nextEntry + ch.sense * ch.betaOut;
+          const h1 = nextEntry - ch.sense * ch.dipOut;
           amount = mod360(ch.sense * (h1 - h0));
           if (amount < JOIN.minCircleTurn) amount += 360;
+          // Next to a straight stroke, close the circle and let the stroke leave at an angle.
+          if (nf.family === "straight" && amount < JOIN.minCircleTurnStraight) amount = JOIN.minCircleTurnStraight;
         } else amount = JOIN.freeCircleTurn;
       } else if (nf) {
         amount = JOIN.freeCircleTurn;
-        const h1 = nextEntry + ch.sense * ch.betaOut;
+        const h1 = nextEntry - ch.sense * ch.dipOut;
         h0 = h1 - ch.sense * amount;
       } else {
         amount = 350;
@@ -252,7 +349,35 @@ export function layoutUnits(units: SoundUnit[]): LayoutResult {
       prevForm = f;
       continue;
     }
-    const sh = shapeOf(f);
+    let sh = shapeOf(f);
+    if (prevForm && prevForm.family !== "circle" && elements.length) {
+      // Never double back along the previous stroke: keep a visible angle (to be, to pay).
+      const back = prevExit + 180;
+      const gap = norm180(sh.entry - back);
+      if (Math.abs(gap) < JOIN.minJoinAngle && f.id !== "o_side") {
+        // Turn a curve the way it bends (b and p get steeper after t); a straight stroke the short way.
+        const dir = senseOf(f) || (gap >= 0 ? 1 : -1);
+        const turn = dir * JOIN.minJoinAngle - gap;
+        sh = rotateShape(sh, turn);
+        notes.push({ rule: "join-angle", text: `${f.symbol} turned ${Math.round(Math.abs(turn))}° so it doesn't double back on ${prevForm.symbol}.`, unit: i });
+      }
+    }
+    if (f.id === "o_side" && prevForm && prevForm.family !== "circle" && elements.length) {
+      // The side hook fits between its neighbours: it leaves the previous stroke at an angle,
+      // dips into a small c, and comes out already heading the way r/l/n/m start.
+      const nextF = geo[gi + 1]?.f;
+      const entry = prevExit + 180 + JOIN.sideHookOffset;
+      const exit = nextF && nextF.family !== "circle" ? shapeOf(nextF).entry : entry + (f.curvature ?? 160);
+      let turn = mod360(exit - entry);
+      if (turn < 40) turn += 360;
+      let start = entry;
+      if (turn > JOIN.sideHookMaxTurn) {
+        // e.g. after s (soul, sore): a full c would loop; dip down into the next stroke instead.
+        turn = JOIN.sideHookDip;
+        start = exit - turn;
+      }
+      sh = headingShape(start, turn, f.size ?? 0.1, f.flat ?? 0.5, f.skew ?? 0);
+    }
     let lead: Point[] = [];
     if (prevForm && prevForm.family === "curve" && (f.family === "curve") && elements.length) {
       // Round off the joint between two curves when the bend goes the way one of them turns.

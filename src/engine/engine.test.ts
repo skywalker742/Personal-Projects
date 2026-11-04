@@ -161,3 +161,72 @@ describe("metadata and layout", () => {
     expect(w.elements.length).toBeGreaterThan(3);
   });
 });
+
+describe("shape rules (round 2)", () => {
+  const heading = (a: { x: number; y: number }, b: { x: number; y: number }) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  const angleBetween = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+
+  it("keeps a visible angle where a stroke would double back (to be, to pay)", () => {
+    for (const text of ["to be", "to pay", "to buy"]) {
+      const w = engine.writeText(text)[0];
+      if (w.kind !== "word") throw new Error("expected word");
+      const [t, b] = w.word.elements;
+      const tBack = heading(t.points[t.points.length - 1], t.points[0]);
+      const bStart = heading(b.points[0], b.points[3]);
+      expect(angleBetween(tBack, bStart), text).toBeGreaterThanOrEqual(20);
+    }
+  });
+
+  it("side o hook after an upstroke does not cross back over it (tore, store, door)", () => {
+    for (const word of ["tore", "store", "door"]) {
+      const w = engine.writeWord(word);
+      const hook = w.elements.find((e) => e.form === "o_side")!;
+      const joint = hook.points[0];
+      expect(Math.min(...hook.points.map((p) => p.x)), word).toBeGreaterThan(joint.x - 0.02);
+    }
+  });
+
+  it("side o hook runs smoothly into l (coal, mole, goal)", () => {
+    for (const word of ["coal", "mole", "goal"]) {
+      const w = engine.writeWord(word);
+      const i = w.elements.findIndex((e) => e.form === "o_side");
+      const hook = w.elements[i];
+      const l = w.elements[i + 1];
+      const out = heading(hook.points[hook.points.length - 2], hook.points[hook.points.length - 1]);
+      const inn = heading(l.points[0], l.points[1]);
+      expect(angleBetween(out, inn), word).toBeLessThan(12);
+    }
+  });
+
+  it("'with' has its own th, different from 'the'", () => {
+    expect(engine.writeWord("with").formMetaform).toBe("th_with");
+    expect(engine.writeWord("the").formMetaform).toBe("th1");
+  });
+
+  it("long i has a dent pointing into the circle", () => {
+    const w = engine.writeWord("my");
+    const i = w.elements.find((e) => e.form === "i")!;
+    const c = i.center!;
+    const dists = i.points.map((p) => Math.hypot(p.x - c.x, p.y - c.y));
+    const r = 0.12;
+    expect(Math.min(...dists.slice(2))).toBeLessThan(r * 0.6);
+  });
+
+  it("circles between straight strokes sit on the joint (man, made)", () => {
+    for (const word of ["man", "made", "name"]) {
+      const w = engine.writeWord(word);
+      const [first, circle, last] = w.elements;
+      // the strokes meet the circle at an angle, so its start and end are apart
+      const a = circle.points[0];
+      const b = circle.points[circle.points.length - 1];
+      expect(Math.hypot(a.x - b.x, a.y - b.y), word).toBeGreaterThan(0.08);
+      expect(first.points.at(-1)).toEqual(a);
+      expect(last.points[0]).toEqual(b);
+    }
+  });
+
+  it("s after an upstroke turns away from it (to say)", () => {
+    const w = engine.writeText("to say")[0];
+    expect(w.kind === "word" && w.word.formMetaform).toBe("t-s2-a");
+  });
+});

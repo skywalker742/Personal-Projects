@@ -36,8 +36,30 @@ function Grid({ children, testId }: { children: React.ReactNode; testId: string 
   );
 }
 
-export default function GalleryPage() {
+export default async function GalleryPage({ searchParams }: { searchParams: Promise<{ w?: string }> }) {
   const e = nodeEngine;
+  const { w } = await searchParams;
+  const custom = (w ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (custom.length) {
+    // ?w=fine,man,made — render just these words/phrases, larger, for close comparison
+    return (
+      <div className="p-4">
+        <div data-testid="grid-custom" className="flex flex-wrap gap-2 bg-paper p-2">
+          {custom.map((t) => {
+            const it = e.writeText(t)[0];
+            return it && it.kind === "word" ? (
+              <figure key={t} className="flex flex-col items-center rounded border border-border p-2">
+                <OutlineSvg word={it.word} scale={140} mode="fit" />
+                <figcaption className="text-xs">
+                  {it.word.text} <span className="font-mono text-ink-soft">{it.word.formMetaform}</span>
+                </figcaption>
+              </figure>
+            ) : null;
+          })}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="text-2xl font-semibold">Outline gallery</h1>

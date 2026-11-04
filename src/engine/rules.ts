@@ -20,6 +20,7 @@ const list: RuleDef[] = [
   { id: "circle-reverse-curves", lesson: 1, title: "Circle between reverse curves", description: "Between two curves that bend opposite ways, the circle is written on the back of the first curve (inside the second)." },
   { id: "circle-outside-angle", lesson: 1, title: "Circle outside an angle", description: "Between two straight strokes that form an angle, the circle is written outside the angle." },
   { id: "circle-straight", lesson: 1, title: "Circle on a straight stroke", description: "A circle at the start or end of a straight stroke is written with a clockwise motion." },
+  { id: "join-angle", lesson: 1, title: "Visible angle", description: "A stroke never doubles back along the one before it; the joint always shows an angle." },
   { id: "o-on-side", lesson: 1, title: "o hook on its side", description: "Before n, m, r or l the o hook is turned on its side, unless a downstroke comes before it." },
   // Lesson 2
   { id: "s-joining", lesson: 1, title: "Choice of s", description: "Next to a curve, s is written in the same direction as that curve; otherwise the comma s is used." },

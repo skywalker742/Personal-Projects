@@ -28,7 +28,7 @@ export const STROKES: Record<string, StrokeForm> = {
   e: { id: "e", symbol: "e", name: "tiny circle", sounds: ["e (see)"], family: "circle", lesson: 1, radius: 0.05 },
   s1: {
     id: "s1", symbol: "s", name: "comma s", sounds: ["s", "z"], family: "curve", lesson: 1,
-    angle: DOWN_CURVE_ANGLE, size: 0.17, curvature: -85, flat: 0.2,
+    angle: DOWN_CURVE_ANGLE + 6, size: 0.23, curvature: -90, flat: 0.2,
     note: "Tiny clockwise curve, the shape of a comma. Same shape as f.",
   },
   f: {
@@ -50,8 +50,8 @@ export const STROKES: Record<string, StrokeForm> = {
   },
   o_side: {
     id: "o_side", symbol: "o", name: "o hook on its side", sounds: ["o (no)"], family: "hook", lesson: 1,
-    angle: -80, size: 0.12, curvature: 200, flat: 0.55,
-    note: "Before n, m, r, l the hook is turned on its side (open to the right).",
+    angle: -102, size: 0.1, curvature: 160, flat: 0.5,
+    note: "Before n, m, r, l the hook is turned on its side: a small c that runs straight into the next stroke (manual: coal, goal, mole).",
   },
   r: {
     id: "r", symbol: "r", name: "r", sounds: ["r"], family: "curve", lesson: 1,
@@ -66,7 +66,7 @@ export const STROKES: Record<string, StrokeForm> = {
   // ---------- Lesson 2 ----------
   s2: {
     id: "s2", symbol: "s", name: "left s", sounds: ["s", "z"], family: "curve", lesson: 2,
-    angle: DOWN_CURVE_ANGLE + 4, size: 0.17, curvature: 85, flat: 0.2,
+    angle: DOWN_CURVE_ANGLE - 2, size: 0.23, curvature: 90, flat: 0.2,
     note: "Second form of s: tiny counter-clockwise curve, the shape of p.",
   },
   p: {
@@ -105,17 +105,22 @@ export const STROKES: Record<string, StrokeForm> = {
     angle: 40, size: 0.2, curvature: 80, flat: 0.2,
     note: "Tiny upward curve, counter-clockwise.",
   },
+  th_with: {
+    id: "th_with", symbol: "th", name: "th for with", sounds: ["th (with)"], family: "curve", lesson: 4,
+    angle: 22, size: 0.22, curvature: -290, flat: 0, skew: -0.75,
+    note: "Brief form for with: a clockwise th that starts with a small curl (manual p. 10).",
+  },
   dot: { id: "dot", symbol: "dot", name: "dot", sounds: ["a", "an"], family: "dot", lesson: 3, radius: 0.03 },
 
   // ---------- Lesson 5 ----------
   x1: {
     id: "x1", symbol: "x", name: "x (slanted comma s)", sounds: ["ks (x)"], family: "curve", lesson: 5,
-    angle: DOWN_CURVE_ANGLE, size: 0.17, curvature: -85, flat: 0.2, slant: 32,
+    angle: DOWN_CURVE_ANGLE + 6, size: 0.23, curvature: -100, flat: 0.2, skew: -0.2, slant: 32,
     note: "An s with a slight backward slant.",
   },
   x2: {
     id: "x2", symbol: "x", name: "x (slanted left s)", sounds: ["ks (x)"], family: "curve", lesson: 5,
-    angle: DOWN_CURVE_ANGLE + 4, size: 0.17, curvature: 85, flat: 0.2, slant: 32,
+    angle: DOWN_CURVE_ANGLE - 2, size: 0.23, curvature: 100, flat: 0.2, skew: 0.2, slant: 32,
   },
 
   // ---------- After Lesson 5 (approximate; flagged "not learned yet") ----------
