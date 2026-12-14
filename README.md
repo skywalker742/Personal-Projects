@@ -1,6 +1,6 @@
 # Personal Projects
 
-Gus's personal projects, one folder each.
+My personal projects, one folder each.
 
 | Project | What it is |
 |---|---|
