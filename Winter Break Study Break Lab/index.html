@@ -76,9 +76,11 @@ button { font: inherit; cursor: pointer; }
 .subtabs .sep { width: 1px; background: var(--line); margin: 4px 4px; }
 .ph { color: var(--muted); font-style: italic; }
 /* to-do */
-.todo-add { display: grid; grid-template-columns: minmax(0, 1fr) 11em auto; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.todo-add { display: grid; grid-template-columns: minmax(0, 1fr) 13em auto; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
 .todo-add input, .todo-add select { font: inherit; font-size: 16px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); min-height: 44px; }
 @media (max-width: 600px) { .todo-add { grid-template-columns: minmax(0, 1fr); } }
+.todo-add #tdue { grid-column: 2 / 3; }
+@media (max-width: 600px) { .todo-add #tdue { grid-column: auto; } }
 .todo { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .todo input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
 .todo.done .tx { text-decoration: line-through; color: var(--muted); }
@@ -650,10 +652,21 @@ function otherPage(id) {
   html += sub("What to review", "Topics you miss show up here, ranked by how often.") + emptyList("Take a quiz and the topics you miss will show up here.");
   return html;
 }
+function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function todoChip(t) {
+  if (!t.due) return t.when ? { label: t.when, cls: t.when === "Today" ? "warn" : "" } : null;
+  const hasTime = t.due.length > 10, d = new Date(hasTime ? t.due : t.due + "T00:00");
+  const now = new Date(), today = ymd(now), tm = new Date(now); tm.setDate(tm.getDate() + 1);
+  const day = ymd(d), time = hasTime ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  let label = day === today ? "Today" : day === ymd(tm) ? "Tomorrow" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  if (time) label += ", " + time;
+  const late = !t.done && (hasTime ? d < now : day < today);
+  return { label: late ? "Overdue: " + label : label, cls: late ? "bad" : day === today ? "warn" : "" };
+}
 function todoPage() {
   const open = state.todos.filter(t => !t.done), done = state.todos.filter(t => t.done);
-  const item = t => '<div class="t"><div class="todo' + (t.done ? " done" : "") + '"><input type="checkbox" data-tdone="' + t.id + '" ' + (t.done ? "checked" : "") + ' aria-label="Done"><span class="tx">' + esc(t.text) + (t.when ? ' <span class="chip ' + (t.when === "Today" ? "warn" : "") + '">' + esc(t.when) + '</span>' : '') + '</span><button class="del" data-tdel="' + t.id + '" aria-label="Delete">Delete</button></div><span></span></div>';
-  let html = '<form class="todo-add" id="tform"><input id="ttext" placeholder="Add something big or small…" autocomplete="off" aria-label="New item"><select id="twhen" aria-label="When"><option value="">No date</option><option>Today</option><option>This week</option><option>Before break ends</option></select><button class="btn" type="submit">Add</button></form>';
+  const item = t => { const c = todoChip(t); return '<div class="t"><div class="todo' + (t.done ? " done" : "") + '"><input type="checkbox" data-tdone="' + t.id + '" ' + (t.done ? "checked" : "") + ' aria-label="Done"><span class="tx">' + esc(t.text) + (c ? ' <span class="chip ' + c.cls + '">' + esc(c.label) + '</span>' : '') + '</span><button class="del" data-tdel="' + t.id + '" aria-label="Delete">Delete</button></div><span></span></div>'; };
+  let html = '<form class="todo-add" id="tform"><input id="ttext" placeholder="Add something big or small…" autocomplete="off" aria-label="New item"><select id="twhen" aria-label="When"><option value="">No date</option><option>Today</option><option value="tomorrow">Tomorrow</option><option>This week</option><option>Before break ends</option><option value="custom">Pick date &amp; time…</option></select><button class="btn" type="submit">Add</button><input type="datetime-local" id="tdue" aria-label="Due date and time" hidden></form>';
   html += sub("Open", open.length + " item" + (open.length === 1 ? "" : "s")) + (open.length ? '<div class="topics">' + open.map(item).join("") + '</div>' : emptyList("Nothing here yet. Add anything you want to remember."));
   if (done.length) html += sub("Done", done.length + " finished") + '<div class="topics">' + done.map(item).join("") + '</div>';
   return html;
@@ -673,7 +686,10 @@ function renderHome() {
   if (f) f.addEventListener("submit", e => {
     e.preventDefault();
     const tx = document.getElementById("ttext").value.trim(); if (!tx) return;
-    state.todos.push({ id: Date.now().toString(36), text: tx, when: document.getElementById("twhen").value, done: false, at: Date.now() });
+    let when = document.getElementById("twhen").value, due = "";
+    if (when === "tomorrow") { const d = new Date(); d.setDate(d.getDate() + 1); due = ymd(d); when = ""; }
+    else if (when === "custom") { due = document.getElementById("tdue").value; when = ""; if (!due) { document.getElementById("tdue").focus(); return; } }
+    state.todos.push({ id: Date.now().toString(36), text: tx, when: when, due: due, done: false, at: Date.now() });
     save(); renderHome(); const ni = document.getElementById("ttext"); if (ni) ni.focus();
   });
 }
@@ -840,6 +856,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target;
+  if (t.id === "twhen") { const p = document.getElementById("tdue"); if (p) { p.hidden = t.value !== "custom"; if (!p.hidden) { if (!p.value) { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); p.value = ymd(d) + "T09:00"; } p.focus(); } } return; }
   if (t.dataset.tdone) { const it = state.todos.find(x => x.id === t.dataset.tdone); if (it) { it.done = t.checked; save(); renderHome(); } return; }
   if (view.name === "comp") {
     const s = cq(view.id);
