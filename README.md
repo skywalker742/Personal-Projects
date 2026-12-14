@@ -1,6 +1,6 @@
 # Personal Projects
 
-Gus's personal projects, one folder each. Projects that used to live in their own repos were moved in with `git subtree`, so their full commit history is kept.
+My personal projects, one folder each. Projects that used to live in their own repos were moved in with `git subtree`, so their full commit history is kept.
 
 | Project | What it is | Came from |
 |---|---|---|

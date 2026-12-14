@@ -1,6 +1,6 @@
 # Winter Break Study Break Lab
 
-Gus's winter-break (Dec 2026 – Jan 2027) self-study platform: daily reading schedule and quizzes for six macro/finance books, Macro Musings episode quizzes, a Government & Economics section, and a to-do list.
+Winter-break (Dec 2026 – Jan 2027) self-study platform: daily reading schedule and quizzes for six macro/finance books, Macro Musings episode quizzes, a Government & Economics section, and a to-do list.
 
 Originally built as a Claude artifact ("Winter Break Study Lab"). This folder is an export of artifact version `1797211184-d87f` (exported 2026-12-14).
 
